@@ -10,7 +10,6 @@ Finished runs (same config + seed) are skipped.
 import argparse
 import json
 import sys
-import time
 from pathlib import Path
 
 import numpy as np
@@ -19,8 +18,71 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from pinngeoid.pipeline import (device_mem_mb, load_region, load_yaml, pick_device,   # noqa: E402
-                                region_geometry, run_id)
+from pinngeoid.pipeline import (device_mem_mb, load_region, load_train_region, load_yaml,   # noqa: E402
+                                pick_device, run_id)
+
+
+# plain "--flag value" overrides of the base config: (argparse dest, config key)
+_CFG_FLAGS = (("steps", "steps"), ("lr", "lr"), ("w_d", "w_d"), ("w_t", "w_T"), ("alpha_t", "alpha_T"),
+              ("sigma_out", "output_scale"), ("fourier_features", "fourier_features"),
+              ("weight_decay", "weight_decay"), ("hidden", "hidden"), ("layers", "layers"), ("val_every", "val_every"),
+              ("min_steps", "min_steps"), ("patience", "patience"), ("adaptive", "adaptive"), ("adapt_scale", "adapt_scale"),
+              ("lbfgs_iters", "lbfgs_iters"), ("local_feat", "local_feat"), ("fit_bias", "fit_bias"))
+
+
+def build_cfg(a, rc, device, cfg):
+    """Base config + command-line overrides (also applies --block-deg to the region config)."""
+    cfg.update(seed=a.seed)
+    for dest, key in _CFG_FLAGS:
+        v = getattr(a, dest)
+        if v is not None and not (dest in ("steps", "lr") and not v):     # --steps 0 / --lr 0 mean "default"
+            cfg[key] = v
+    if a.arch == "C":
+        cfg["fourier_sigma"] = a.sigma
+    cfg["w_L"] = 0.0 if a.mode == "ddn" else (a.w_l if a.w_l is not None else cfg["w_L"])
+    if a.gpsbm:
+        cfg["w_z"], cfg["sigma_z"] = a.w_z, a.sigma_z
+    if a.block_deg is not None:
+        rc["split"]["block_deg"] = a.block_deg
+    if device == "mps":
+        cfg["dtype"] = "float32"                           # MPS has no float64
+    return cfg
+
+
+def run_name(a, cfg, rc):
+    """Readable run label; each non-default setting adds a suffix."""
+    parts = [f"{a.mode.upper()}_{a.arch}_n{a.n_terrestrial or 'all'}_s{a.seed}"]
+    if a.mode == "pinn" and cfg["w_L"] != 1.0:
+        parts.append(f"wl{cfg['w_L']:g}")
+    if a.lr:
+        parts.append(f"lr{a.lr:g}")
+    if a.block_deg:
+        parts.append(f"b{rc['split']['block_deg']:g}")
+    if a.w_d is not None:
+        parts.append(f"wd{cfg['w_d']:g}")
+    if a.sigma_out is not None:
+        parts.append(f"so{a.sigma_out:g}")
+    if a.fourier_features:
+        parts.append(f"nf{a.fourier_features}")
+    if a.w_t:
+        parts.append(f"wT{a.w_t:g}")
+    if a.local_feat:
+        parts.append(f"lf{a.local_feat}")
+    if a.fit_bias:
+        parts.append("bias" if a.fit_bias == 1 else f"bias{a.fit_bias}")
+    if a.adaptive:
+        parts.append("adapt")
+    if a.lbfgs_iters:
+        parts.append(f"lbfgs{a.lbfgs_iters}")
+    if a.all_data:
+        parts.append("alldata")
+    if a.gpsbm:
+        parts.append(f"gz{a.w_z:g}")
+    if a.tag:
+        parts.append(a.tag)
+    if a.tune:
+        parts.append("tune")
+    return "_".join(parts)
 
 
 def main():
@@ -68,56 +130,25 @@ def main():
 
     device = pick_device(a.device)
     import torch
-    from pinngeoid.evaluate import append_results, evaluate
-    from pinngeoid.io.dem import TerrainCeiling
+    from pinngeoid.evaluate import append_results, evaluate, git_commit
     from pinngeoid.io.gsvs import read_gsvs17
     from pinngeoid.predictors import NetPredictor, TabulatedZeta
     from pinngeoid.residuals import RefbField
     from pinngeoid.splits import cell_average, spatial_block_split, subsample_terrestrial
-    from pinngeoid.train import train, build_model
+    from pinngeoid.train import DEFAULTS, build_model, train
 
     rc = load_region(a.region)
-    cfg = load_yaml(ROOT / "configs" / "exp" / "base.yaml")
-    cfg.update(seed=a.seed)
-    if a.steps:
-        cfg["steps"] = a.steps
-    if a.lr:
-        cfg["lr"] = a.lr
-    if a.arch == "C":
-        cfg["fourier_sigma"] = a.sigma
-    cfg["w_L"] = 0.0 if a.mode == "ddn" else (a.w_l if a.w_l is not None else cfg["w_L"])
-    if a.w_d is not None:
-        cfg["w_d"] = a.w_d
-    if a.w_t is not None:
-        cfg["w_T"] = a.w_t
-    if a.alpha_t is not None:
-        cfg["alpha_T"] = a.alpha_t
-    if a.sigma_out is not None:
-        cfg["output_scale"] = a.sigma_out
-    if a.fourier_features is not None:
-        cfg["fourier_features"] = a.fourier_features
-    for k in ("weight_decay", "hidden", "layers", "val_every", "min_steps", "patience"):
-        if getattr(a, k) is not None:
-            cfg[k] = getattr(a, k)
-    for k in ("adaptive", "adapt_scale", "lbfgs_iters", "local_feat", "fit_bias"):
-        if getattr(a, k) is not None:
-            cfg[k] = getattr(a, k)
-    if a.gpsbm:
-        cfg["w_z"], cfg["sigma_z"] = a.w_z, a.sigma_z
-    if a.block_deg is not None:
-        rc["split"]["block_deg"] = a.block_deg
+    cfg = build_cfg(a, rc, device, load_yaml(ROOT / "configs" / "exp" / "base.yaml"))
     if a.tune and a.out == str(ROOT / "outputs"):
         a.out = str(ROOT / "outputs" / "tune")
-    if device == "mps":
-        cfg["dtype"] = "float32"                           # MPS has no float64
-    from pinngeoid.train import DEFAULTS
-    ident = dict(**(dict(gpsbm=[a.w_z, a.sigma_z]) if a.gpsbm else {}), **(dict(exclude_lon=list(a.exclude_lon)) if a.exclude_lon else {}), **({} if Path(a.processed).name == "processed" else dict(processed=Path(a.processed).name)), **(dict(all_data=True) if a.all_data else {}), cfg={**DEFAULTS, **cfg}, cell_deg=a.cell_deg, mode=a.mode, arch=a.arch, n_terrestrial=a.n_terrestrial, split=rc["split"],
-                 region=rc["name"])
+    ident = dict(**(dict(gpsbm=[a.w_z, a.sigma_z]) if a.gpsbm else {}),
+                 **(dict(exclude_lon=list(a.exclude_lon)) if a.exclude_lon else {}),
+                 **({} if Path(a.processed).name == "processed" else dict(processed=Path(a.processed).name)),
+                 **(dict(all_data=True) if a.all_data else {}),
+                 cfg={**DEFAULTS, **cfg}, cell_deg=a.cell_deg, mode=a.mode, arch=a.arch,
+                 n_terrestrial=a.n_terrestrial, split=rc["split"], region=rc["name"])
     rid = run_id(ident)
-    name = f"{a.mode.upper()}_{a.arch}_n{a.n_terrestrial or 'all'}_s{a.seed}" + (f"_wl{cfg['w_L']:g}" if a.mode == "pinn" and cfg["w_L"] != 1.0 else "") + (f"_lr{a.lr:g}" if a.lr else "") \
-           + (f"_b{rc['split']['block_deg']:g}" if a.block_deg else "") + (f"_wd{cfg['w_d']:g}" if a.w_d is not None else "") \
-           + (f"_so{a.sigma_out:g}" if a.sigma_out is not None else "") + (f"_nf{a.fourier_features}" if a.fourier_features else "") \
-           + (f"_wT{a.w_t:g}" if a.w_t else "") + (f"_lf{a.local_feat}" if a.local_feat else "") + ("_bias" if a.fit_bias == 1 else f"_bias{a.fit_bias}" if a.fit_bias else "") + ("_adapt" if a.adaptive else "") + (f"_lbfgs{a.lbfgs_iters}" if a.lbfgs_iters else "") + ("_alldata" if a.all_data else "") + (f"_gz{a.w_z:g}" if a.gpsbm else "") + (f"_{a.tag}" if a.tag else "") + ("_tune" if a.tune else "")
+    name = run_name(a, cfg, rc)
     rdir = Path(a.out) / "runs" / f"{name}_{rid}"
     if (rdir / "metrics.json").exists():
         print(f"{name}: already done ({rdir}), skipping")
@@ -154,10 +185,7 @@ def main():
     print(f"{name}: device={device} train={len(obs_tr)} (terrestrial {int((obs_tr['kind']=='terrestrial').sum())}, "
           f"airborne {int((obs_tr['kind']=='airborne').sum())}) val={len(obs_va)}")
 
-    z = np.load(proc / "dem_ceiling.npz")
-    region = dict(**region_geometry(rc), lat=tuple(rc["lat"]), lon=tuple(rc["lon"]),
-                  h_lo=TerrainCeiling(z["lat"], z["lon"], z["z"]), h_hi=rc["collocation"]["h_hi"],
-                  dem=dict(lat=z["lat"], lon=z["lon"], z=z["z"]))
+    region = load_train_region(rc, proc)
     gsvs = None if a.tune else read_gsvs17(Path(a.raw) / rc["raw_files"]["gsvs17"])   # load now: fail early; --tune never touches GSVS17
     res, model = train(obs_tr, obs_va, region, cfg, device=device, log=print)
     status = "failed" if res.failed or not res.state else "ok"
@@ -172,7 +200,7 @@ def main():
                val_zero=res.val_zero, val_gain=(1 - res.val_misfit / res.val_zero) if res.state else float("nan"),
                block_deg=rc["split"]["block_deg"], w_d=cfg["w_d"], output_scale=cfg["output_scale"],
                fourier_features=cfg["fourier_features"], lr=cfg["lr"], w_T=ident["cfg"]["w_T"], alpha_T=ident["cfg"]["alpha_T"], w_L=cfg["w_L"], tune=a.tune,
-               commit=__import__("pinngeoid.evaluate", fromlist=["git_commit"]).git_commit())
+               commit=git_commit())
     if a.tune:
         if res.state:
             torch.save(res.state, rdir / "model.pt")      # for the T-drift diagnostic (no GSVS17 involved)
@@ -185,26 +213,19 @@ def main():
                             rtm_zeta=TabulatedZeta(rz["lat"], rz["lon"], rz["zeta_rtm"]))
         m = evaluate(pred, gsvs, "GSVS17", "zeta")        # the one and only look at GSVS17
         m["slope_rms_mm_per_km"] = str(m["slope_rms_mm_per_km"])
+        la_, lo_g, h_, ze_ = (gsvs[k].to_numpy(float) for k in ("lat", "lon", "h_ell", "zeta_obs"))
+        base = field.zeta(la_, lo_g, h_) + rz["zeta_rtm"].to_numpy()
+        mod = np.asarray(pred.zeta(la_, lo_g, h_), float)
         if a.exclude_lon:                                   # same predictor, same single GSVS17 pass: just split the stations
-            from pinngeoid import conventions as C
             lo_, hi_ = a.exclude_lon
-            lon_g = np.mod(gsvs["lon"].to_numpy(float), 360.0)
-            inb = (lon_g >= lo_) & (lon_g <= hi_)
-            la_, h_, ze_ = (gsvs[k].to_numpy(float) for k in ("lat", "h_ell", "zeta_obs"))
-            base = field.eval(la_, gsvs["lon"].to_numpy(float), h_)[0] / C.normal_gravity_at_height(la_, h_) + rz["zeta_rtm"].to_numpy()
-            mod = np.asarray(pred.zeta(la_, gsvs["lon"].to_numpy(float), h_), float)
+            inb = (np.mod(lo_g, 360.0) >= lo_) & (np.mod(lo_g, 360.0) <= hi_)
             sd = lambda d: float(np.nanstd(d - np.nanmean(d)))
             row.update(excl_lo=lo_, excl_hi=hi_, n_in=int(inb.sum()), std_in_cm=100 * sd((mod - ze_)[inb]),
                        std_out_cm=100 * sd((mod - ze_)[~inb]), base_in_cm=100 * sd((base - ze_)[inb]), base_out_cm=100 * sd((base - ze_)[~inb]))
             print(f"{name}: leave-out band: GSVS17 inside {row['std_in_cm']:.2f} cm (n={row['n_in']}; REFB+RTM {row['base_in_cm']:.2f}), outside {row['std_out_cm']:.2f} cm")
         row.update(m)
-        try:                                                # per-station scores, for calibration / error maps (no new GSVS17 pass)
-            from pinngeoid import conventions as C
-            la_, lo_g, h_ = (gsvs[k].to_numpy(float) for k in ("lat", "lon", "h_ell"))
-            pd.DataFrame(dict(lat=la_, lon=lo_g, zeta_obs=gsvs["zeta_obs"].to_numpy(float),
-                              zeta_pred=np.asarray(pred.zeta(la_, lo_g, h_), float),
-                              zeta_base=field.eval(la_, lo_g, h_)[0] / C.normal_gravity_at_height(la_, h_) + rz["zeta_rtm"].to_numpy())
-                         ).to_csv(rdir / "gsvs17_stations.csv", index=False)
+        try:
+            pd.DataFrame(dict(lat=la_, lon=lo_g, zeta_obs=ze_, zeta_pred=mod, zeta_base=base)).to_csv(rdir / "gsvs17_stations.csv", index=False)
         except Exception as e:                              # never lose a finished run over a side file
             print(f"gsvs17_stations.csv not written: {e!r}")
         torch.save(res.state, rdir / "model.pt")

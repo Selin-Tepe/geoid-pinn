@@ -14,7 +14,6 @@ stays far from underflow; `synthesize` checks this and refuses to run otherwise 
 50-55 deg, sin >= 0.76, 0.76**2190 ~ 1e-259).
 """
 from dataclasses import dataclass
-from pathlib import Path
 
 import numpy as np
 

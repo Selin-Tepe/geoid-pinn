@@ -13,13 +13,11 @@ import argparse, json, sys
 from pathlib import Path
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import numpy as np, pandas as pd, torch, yaml
+import numpy as np, pandas as pd, yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src")); sys.path.insert(0, str(ROOT / "scripts"))
-from pinngeoid import conventions as C                                      # noqa: E402
-from pinngeoid.io.dem import TerrainCeiling                                 # noqa: E402
 from pinngeoid.io.gpsbm import read_gpsbm                                   # noqa: E402
-from pinngeoid.pipeline import load_region, pick_device, region_geometry    # noqa: E402
+from pinngeoid.pipeline import load_observations, load_region, load_train_region, pick_device    # noqa: E402
 from pinngeoid.predictors import GridPredictor, NetPredictor                # noqa: E402
 from pinngeoid.residuals import RefbField                                   # noqa: E402
 from pinngeoid.rtm import RtmConfig, RtmModel, read_dem_grd                 # noqa: E402
@@ -38,10 +36,8 @@ def main():
     rc = load_region("colorado"); raw = ROOT / "data/raw"
     run = sorted((ROOT / "outputs/runs").glob("PINN_*_alldata_FINALea6c4_pinn_s0*"))[0]
     meta = json.load(open(run / "config.json")); cfg = {k: v for k, v in meta["cfg"].items() if k not in ("feat_shape", "feat_box")}
-    obs = pd.read_parquet(PROC / "observations.parquet"); obs = obs[~obs["outlier"]].reset_index(drop=True)
-    z = np.load(PROC / "dem_ceiling.npz")
-    region = dict(**region_geometry(rc), lat=tuple(rc["lat"]), lon=tuple(rc["lon"]),
-                  h_lo=TerrainCeiling(z["lat"], z["lon"], z["z"]), h_hi=rc["collocation"]["h_hi"], dem=dict(lat=z["lat"], lon=z["lon"], z=z["z"]))
+    obs = load_observations(PROC)
+    region = load_train_region(rc, PROC)
 
     # evaluation points: map grid at terrain height, and the GPS/levelling marks
     dem, lat0, lon0, step = read_dem_grd(raw / rc["raw_files"]["dem"])
@@ -89,7 +85,7 @@ def main():
         M = np.array(members[key]); mean = M.mean(0)
         s_net = np.sqrt((K - 1) / K * ((M - mean) ** 2).sum(0))
         s_rtm = np.std(np.array([rtm[n][key] for n in rtm]), 0, ddof=1)
-        zeta = field.eval(lat, lon, h)[0] / C.normal_gravity_at_height(lat, h) + rtm["base"][key] + mean
+        zeta = field.zeta(lat, lon, h) + rtm["base"][key] + mean
         Q = np.array([GridPredictor.from_file(raw / Path(u["Q"]).name, "Q", n).zeta(lat, lon, h) for n, u in cfgm.items()])
         Q = Q - np.nanmean(Q - zeta, axis=1, keepdims=True)                  # datum offsets removed
         result[key] = pd.DataFrame(dict(lat=lat, lon=lon, H=H, zeta=zeta, s_net=s_net, s_rtm=s_rtm, s_ref=s_ref,

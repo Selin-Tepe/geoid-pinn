@@ -19,11 +19,9 @@ import torch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from pinngeoid import conventions as C                                                  # noqa: E402
-from pinngeoid.io.dem import TerrainCeiling                                             # noqa: E402
 from pinngeoid.io.gsvs import read_gsvs17                                               # noqa: E402
 from pinngeoid.models.mlp import PotentialNet                                              # noqa: E402
-from pinngeoid.pipeline import load_region, pick_device, region_geometry                 # noqa: E402
+from pinngeoid.pipeline import load_observations, load_region, load_train_region, pick_device                 # noqa: E402
 from pinngeoid.predictors import NetPredictor, TabulatedZeta                             # noqa: E402
 from pinngeoid.residuals import RefbField                                                # noqa: E402
 from pinngeoid.splits import cell_average, spatial_block_split, subsample_terrestrial    # noqa: E402
@@ -44,15 +42,11 @@ def load_net(rdir, proc, device):
     cfg = json.load(open(rdir / "config.json"))
     c = cfg["cfg"]
     rc = load_region("colorado")
-    obs = pd.read_parquet(proc / "observations.parquet")
-    obs = obs[~obs["outlier"]].reset_index(drop=True)
+    obs = load_observations(proc)
     tr, va = spatial_block_split(obs, rc["split"]["block_deg"], rc["split"]["val_frac"], rc["split"]["seed"])
     tr = subsample_terrestrial(tr, int((tr["kind"] == "terrestrial").sum()), c["seed"])
     tr = cell_average(tr, cfg["cell_deg"])
-    z = np.load(proc / "dem_ceiling.npz")
-    region = dict(**region_geometry(rc), lat=tuple(rc["lat"]), lon=tuple(rc["lon"]),
-                  h_lo=TerrainCeiling(z["lat"], z["lon"], z["z"]), h_hi=rc["collocation"]["h_hi"],
-                  dem=dict(lat=z["lat"], lon=z["lon"], z=z["z"]))
+    region = load_train_region(rc, proc)
     fkw = {}
     if c.get("local_feat", 0):
         G, box, lat_hi = build_features(tr, region, int(c["local_feat"]), region["dem"])
@@ -81,7 +75,7 @@ def main():
     lat, lon, h, obs = (g[k].to_numpy(float) for k in ("lat", "lon", "h_ell", "zeta_obs"))
     field = RefbField.load(proc / "refb_levels.npz")
     rz = pd.read_parquet(proc / "gsvs17_rtm_zeta.parquet")["zeta_rtm"].to_numpy()
-    preds = {"REF+RTM": field.eval(lat, lon, h)[0] / C.normal_gravity_at_height(lat, h) + rz}
+    preds = {"REF+RTM": field.zeta(lat, lon, h) + rz}
     for label, pat in (("PINN", f"PINN_A_nall_s0_*bias2_{a.tag}_pinn_s0*"), ("DDN", f"DDN_A_nall_s0_*bias2_{a.tag}_ddn_s0*")):
         preds[label] = load_net(run_dir(pat), proc, device).zeta(lat, lon, h)
     res = {k: v - obs for k, v in preds.items()}

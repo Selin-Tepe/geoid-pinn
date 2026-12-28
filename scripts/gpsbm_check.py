@@ -14,13 +14,11 @@ import sys
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 import torch
 from scipy.spatial import cKDTree
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from pinngeoid import conventions as C                          # noqa: E402
 from pinngeoid.io.gpsbm import read_gpsbm                       # noqa: E402
 from pinngeoid.io.gsvs import read_gsvs17                       # noqa: E402
 from pinngeoid.models.mlp import PotentialNet                   # noqa: E402
@@ -52,7 +50,7 @@ def main():
     lat, lon, h = gps["lat"].to_numpy(), gps["lon"].to_numpy(), gps["h_ell"].to_numpy()
     zr = rtm.zeta(lat, lon, h)
     field = RefbField.load(proc / "refb_levels.npz")
-    base = field.eval(lat, lon, h)[0] / C.normal_gravity_at_height(lat, h) + zr
+    base = field.zeta(lat, lon, h) + zr
     obs = gps["N_obs"].to_numpy()
     print(f"{'REFB+RTM baseline':70s} STD {std_cm(obs - base):7.2f} cm")
     g = region_geometry(rc)

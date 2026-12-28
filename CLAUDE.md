@@ -17,7 +17,7 @@ Remove–compute–restore: subtract REFB (nmax 2190) and RTM, learn residual T 
 ## Running
 - Device: CPU (or cuda if present). MPS only with `--device mps`; it crashes uncatchably on the Mac.
 - Order: `python scripts/prepare.py` → `python scripts/run_matrix.py --family arch` → `--family sparse`. Results append to `outputs/results.parquet`. Steps are in `docs/mac_calistirma.md`.
-- Tests: `pytest -q` (50 should pass).
+- Tests: `pytest -q` (60 should pass).
 
 ## Collaboration
 Another thread owns RTM files (`rtm.py`); this thread owns prepare/train/run_matrix/splits. Avoid cross edits. Replies to Selin are in Turkish. Commit messages end with the Co-Authored-By and Claude-Session lines.

@@ -3,7 +3,7 @@ import pytest
 import torch
 from pinngeoid import conventions as C
 from pinngeoid.coords import geodetic_to_ecef
-from pinngeoid.physics import potential_derivatives, gravity_terms
+from pinngeoid.physics import potential_derivatives, gravity_terms_rhat
 from pinngeoid.models.mlp import PotentialNet
 
 torch.set_default_dtype(torch.float64)
@@ -28,8 +28,8 @@ def test_point_mass_laplacian_zero_and_analytic_gravity():
     t, g, lap = potential_derivatives(PointMass(), xyz)
     scale = C.GM / xyz.norm(dim=1) ** 3                   # size of each second-derivative term
     assert torch.all(lap.abs() < 1e-9 * scale)
-    dist, anom = gravity_terms(t, g, xyz)
     r = xyz.norm(dim=1)
+    dist, anom = gravity_terms_rhat(t, g, xyz / r[:, None], r)
     # T = GM/r: dT/dr = -GM/r^2, so disturbance = +GM/r^2 and anomaly = GM/r^2 - 2GM/r^2 = -GM/r^2
     assert torch.allclose(dist, C.GM / r ** 2, rtol=1e-10)
     assert torch.allclose(anom, -C.GM / r ** 2, rtol=1e-10)

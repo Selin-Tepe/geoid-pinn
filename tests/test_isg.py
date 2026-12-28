@@ -7,7 +7,6 @@ The original data were provided by X: see http://doi.org/10.5880/isg.2020.005
 """
 
 def isg_text(dms):
-    f = (lambda a: a) if not dms else None
     if dms:
         la0, la1, lo0, lo1 = "35°00'00\"", "36°00'00\"", "250°00'00\"", "251°00'00\""
         units = "dms"

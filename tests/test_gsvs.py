@@ -8,7 +8,6 @@ def _write(tmp_path, n=222, g_gal=979.30):
     import openpyxl
     wb = openpyxl.Workbook(); ws = wb.active; ws.title = "GSVS17 Data"
     ws.append(["hdr"] * 22)
-    rng = np.random.default_rng(0)
     for i in range(n):
         lat = 37.0 + 0.01 * i; lon = 252.0 + 0.02 * i
         ws.append([i + 1, f"S{i}", f"P{i}", i, 300 - i, 1.0, 75.0, 1.0, 75.0, lat, lon, 2000.0 + i, 2020.0 + i,

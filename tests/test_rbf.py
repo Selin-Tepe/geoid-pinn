@@ -1,6 +1,6 @@
 import numpy as np
 
-from pinngeoid import coords, rbf
+from pinngeoid import rbf
 
 
 def _obs(n, rng, h, kind):

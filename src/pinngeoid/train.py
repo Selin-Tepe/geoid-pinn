@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import torch
 
-from . import coords
+from . import conventions, coords
 from .models.mlp import PotentialNet
 from .physics import gravity_terms_rhat, potential_derivatives
 
@@ -39,11 +39,20 @@ class TrainResult:
     val_zero: float = float("nan")          # validation misfit of T=0 (REFB+RTM baseline); best < this = real gain
     gap: float = float("nan")               # val / train (1 = no generalisation gap)
     wall_s: float = 0.0
-    gpu_mem_mb: float = 0.0
     stopped_early: bool = False
     failed: bool = False
     bias: float = 0.0                       # fitted offset of the terrestrial anomalies [m/s^2]; fit_bias=2: mean over surveys
     bias_vec: list = field(default_factory=list)   # fit_bias=2: offset per group, index = group + 1 (0 = small surveys)
+
+
+def _snapshot(model):
+    return copy.deepcopy({k: t.detach().cpu() for k, t in model.state_dict().items()})
+
+
+def _new_model(c, span, fkw):
+    return PotentialNet(np.zeros(3), span, hidden=c["hidden"], layers=c["layers"], activation=c["activation"],
+                        fourier_sigma=c["fourier_sigma"], fourier_features=c["fourier_features"],
+                        output_scale=c["output_scale"], seed=c["seed"], **fkw)
 
 
 def _prep(df, centre, dtype, device):
@@ -53,7 +62,7 @@ def _prep(df, centre, dtype, device):
     r = np.linalg.norm(xyz, axis=1)
     to = lambda a, dt=dtype: torch.as_tensor(np.array(a), dtype=dt, device=device)
     zeta = (df["kind"] == "gpsbm").to_numpy()
-    gam = np.where(zeta, __import__("pinngeoid.conventions", fromlist=["x"]).normal_gravity_at_height(df["lat"].to_numpy(), df["h_ell"].to_numpy()), 1.0)
+    gam = np.where(zeta, conventions.normal_gravity_at_height(df["lat"].to_numpy(), df["h_ell"].to_numpy()), 1.0)
     y_ = df["res"].to_numpy() * np.where(zeta, gam, 1.0)          # gpsbm rows: zeta residual [m] -> potential [m^2/s^2]
     return dict(rel=to(xyz - centre), rhat=to(xyz / r[:, None]), r=to(r), y=to(y_), zeta=torch.as_tensor(zeta, device=device),
                 gam=to(gam),
@@ -106,7 +115,7 @@ def build_features(obs_train, region, mode, dem=None):
         np.add.at(W, (ii, jj), 1.0); np.add.at(S, (ii, jj), obs_train["res"].to_numpy() * 1e5)   # mGal
         for sg in (3.0, 10.0):
             w = gaussian_filter(W, sg, mode="nearest"); sm = gaussian_filter(S, sg, mode="nearest")
-            chans.append(sm / np.maximum(w, 1e-9) * (w > 1e-6)); 
+            chans.append(sm / np.maximum(w, 1e-9) * (w > 1e-6))
             chans.append(np.log1p(w * 100))
     G = np.stack(chans)
     G = (G - G.mean((1, 2), keepdims=True)) / (G.std((1, 2), keepdims=True) + 1e-9)
@@ -137,10 +146,7 @@ def train(obs_train, obs_val, region, cfg=None, device="cpu", log=None):
         box = (box[0], lat_hi, box[2], box[3])
         c["feat_shape"], c["feat_box"] = list(G.shape), list(box)
         fkw = dict(feat_shape=G.shape, feat_box=box, abs_centre=centre)
-    model = PotentialNet(np.zeros(3), region["span"], hidden=c["hidden"], layers=c["layers"],
-                         activation=c["activation"], fourier_sigma=c["fourier_sigma"],
-                         fourier_features=c["fourier_features"], output_scale=c["output_scale"],
-                         seed=c["seed"], **fkw).to(device=device, dtype=dtype)
+    model = _new_model(c, region["span"], fkw).to(device=device, dtype=dtype)
     if fkw:
         with torch.no_grad():
             model.feat_grid.copy_(torch.as_tensor(G))
@@ -163,8 +169,6 @@ def train(obs_train, obs_val, region, cfg=None, device="cpu", log=None):
     res = TrainResult(state={}, cfg=c)
     best_off = None
     best, bad, colloc, tr_sub = float("inf"), 0, None, None
-    if device != "cpu" and torch.cuda.is_available():
-        torch.cuda.reset_peak_memory_stats()
     t0 = time.time()
     n_tr = len(tr["y"])
     res.val_zero = _misfit(model, va, scale)                 # network outputs T=0 here: the REFB+RTM baseline
@@ -240,7 +244,7 @@ def train(obs_train, obs_val, region, cfg=None, device="cpu", log=None):
                 best, bad, res.best_step = v, 0, step
                 best_off = offset().detach().clone()
                 res.bias = float(best_off.mean()); res.bias_vec = best_off.reshape(-1).tolist() if best_off.ndim else []
-                res.state = copy.deepcopy({k: t.detach().cpu() for k, t in model.state_dict().items()})
+                res.state = _snapshot(model)
             else:
                 bad += 1
                 if bad >= c["patience"] and step >= c["min_steps"]:
@@ -273,10 +277,8 @@ def train(obs_train, obs_val, region, cfg=None, device="cpu", log=None):
             res.history.append(dict(step=c["steps"] + 20 * (it + 1), val_misfit=v, lbfgs=1))
             if np.isfinite(v) and v < best:
                 best, res.best_step = v, c["steps"] + 20 * (it + 1)
-                res.state = copy.deepcopy({k: t.detach().cpu() for k, t in model.state_dict().items()})
+                res.state = _snapshot(model)
     res.wall_s = time.time() - t0
-    if device != "cpu" and torch.cuda.is_available():
-        res.gpu_mem_mb = torch.cuda.max_memory_allocated() / 2 ** 20
     if res.state:
         model.load_state_dict(res.state)
         _o = best_off if best_off is not None else 0.0
@@ -288,9 +290,7 @@ def train(obs_train, obs_val, region, cfg=None, device="cpu", log=None):
 
 def build_model(result: TrainResult, region, device="cpu"):
     c = result.cfg
-    model = PotentialNet(np.zeros(3), region["span"], hidden=c["hidden"], layers=c["layers"],
-                         activation=c["activation"], fourier_sigma=c["fourier_sigma"],
-                         fourier_features=c["fourier_features"], output_scale=c["output_scale"], seed=c["seed"],
-                         **(dict(feat_shape=c["feat_shape"], feat_box=c["feat_box"], abs_centre=region["centre"]) if c.get("feat_shape") else {}))
+    fkw = dict(feat_shape=c["feat_shape"], feat_box=c["feat_box"], abs_centre=region["centre"]) if c.get("feat_shape") else {}
+    model = _new_model(c, region["span"], fkw)
     model.load_state_dict(result.state)
     return model.to(device=device, dtype=getattr(torch, c["dtype"])).eval()

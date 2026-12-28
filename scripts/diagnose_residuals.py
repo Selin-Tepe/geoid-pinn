@@ -10,10 +10,10 @@ import sys
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 from scipy.spatial import cKDTree
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from pinngeoid.pipeline import load_observations  # noqa: E402
 from pinngeoid.splits import spatial_block_split  # noqa: E402
 
 
@@ -47,8 +47,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--proc", default=str(Path(__file__).resolve().parents[1] / "data" / "processed"))
     a = ap.parse_args()
-    obs = pd.read_parquet(Path(a.proc) / "observations.parquet")
-    obs = obs[~obs["outlier"]].reset_index(drop=True)
+    obs = load_observations(a.proc)
     tr, va = spatial_block_split(obs, 0.5, 0.2, 0)
     for kind in ("terrestrial", "airborne"):
         d = obs[obs["kind"] == kind]

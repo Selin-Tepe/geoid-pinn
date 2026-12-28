@@ -19,8 +19,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src")); sys.path.insert(0, str(ROOT / "scripts"))
 from pinngeoid import conventions as C, rbf                                            # noqa: E402
-from pinngeoid.io.dem import TerrainCeiling                                            # noqa: E402
-from pinngeoid.pipeline import load_region, load_yaml, pick_device, region_geometry     # noqa: E402
+from pinngeoid.pipeline import load_region, load_yaml, pick_device, load_train_region     # noqa: E402
 import rbf_solve as S                                                                  # noqa: E402
 import tune_rbf as T                                                                   # noqa: E402
 
@@ -92,10 +91,7 @@ def main():
     d2 = d.assign(res=d["res"].to_numpy() - fit)
     print(f"RBF stage: data std {1e5 * d['res'].std():.2f} mGal -> residual {1e5 * d2['res'].std():.2f} mGal", flush=True)
     rc = load_region("colorado")
-    z = np.load(PROC / "dem_ceiling.npz")
-    region = dict(**region_geometry(rc), lat=tuple(rc["lat"]), lon=tuple(rc["lon"]),
-                  h_lo=TerrainCeiling(z["lat"], z["lon"], z["z"]), h_hi=rc["collocation"]["h_hi"],
-                  dem=dict(lat=z["lat"], lon=z["lon"], z=z["z"]))
+    region = load_train_region(rc, PROC)
     net = None
     if not a.no_net:
         cfg = {**load_yaml(ROOT / "configs" / "exp" / "base.yaml"), "lr": 1e-3, "seed": a.seed, **NET_SETS[a.net_set]}
@@ -103,7 +99,6 @@ def main():
         res, _ = train(d2, d2, region, cfg, device=device)
         net = NetPredictor(build_model(res, region, device), region["centre"], None, device=device)
         print(f"network stage: train misfit {res.train_misfit:.3f} | {time.time() - t0:.0f} s", flush=True)
-    depth = a.depth * 1000.0
 
     def zeta_extra(lat, lon, h):
         t = rbf.potential_matrix(rbf.ecef(lat, lon, h), src) @ coef
@@ -131,7 +126,7 @@ def main():
         tide_system = field.tide_system
 
         def zeta(self, lat, lon, h):
-            return field.eval(lat, lon, h)[0] / C.normal_gravity_at_height(lat, h) + zeta_extra(lat, lon, h) + rtm_zeta(lat, lon, h)
+            return field.zeta(lat, lon, h) + zeta_extra(lat, lon, h) + rtm_zeta(lat, lon, h)
     Pred.name = name
     gsvs = read_gsvs17(ROOT / "data" / "raw" / "GSVS17_FieldData.xlsx")
     r = evaluate(Pred(), gsvs, "GSVS17", "zeta")

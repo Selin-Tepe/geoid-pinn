@@ -17,7 +17,7 @@ from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegresso
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from pinngeoid.pipeline import load_region                                      # noqa: E402
+from pinngeoid.pipeline import load_observations, load_region                                      # noqa: E402
 from pinngeoid.splits import cell_average, spatial_block_split, subsample_terrestrial  # noqa: E402
 
 
@@ -42,8 +42,7 @@ def gpr(x, y, xv, length_km, length_h, noise):
 
 def main():
     rc = load_region("colorado")
-    obs = pd.read_parquet(ROOT / "data" / "processed" / "observations.parquet")
-    obs = obs[~obs["outlier"]].reset_index(drop=True)
+    obs = load_observations(ROOT / "data" / "processed")
     tr_all, va = spatial_block_split(obs, 1.5, rc["split"]["val_frac"], rc["split"]["seed"])
     va = cell_average(va, 0.05)
     xv, yv = features(va), va["res"].to_numpy()

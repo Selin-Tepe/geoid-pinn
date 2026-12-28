@@ -17,7 +17,6 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from pinngeoid import conventions as C                                   # noqa: E402
 from pinngeoid.io.gpsbm import read_gpsbm                                # noqa: E402
 from pinngeoid.io.gsvs import read_gsvs17                                # noqa: E402
 from pinngeoid.predictors import GridPredictor                           # noqa: E402
@@ -39,7 +38,7 @@ bl, bo, bh = (gb[k].to_numpy(float) for k in ("lat", "lon", "h_ell"))
 ngs = cfg["comparison_models"]["NGS_SHAWG"]
 sep = GridPredictor.from_file(raw / Path(ngs["G"]).name, "G", "g").geoid(bl, bo, bh) - GridPredictor.from_file(raw / Path(ngs["Q"]).name, "Q", "q").zeta(bl, bo, bh)
 rtm = RtmModel.from_dem(raw / "Colorado_dem.grd", RtmConfig(rho=a.rho, ref_window_arcmin=a.window))
-zb = field.eval(bl, bo, bh)[0] / C.normal_gravity_at_height(bl, bh) + rtm.zeta(bl, bo, rtm.station_height(bl, bo, gb.H_navd88.to_numpy()), height="orthometric")
+zb = field.zeta(bl, bo, bh) + rtm.zeta(bl, bo, rtm.station_height(bl, bo, gb.H_navd88.to_numpy()), height="orthometric")
 r = gb.N_obs.to_numpy() - sep - zb
 ok = np.isfinite(r)
 med = np.median(r[ok]); ok &= np.abs(r - med) < 5 * 1.4826 * np.median(np.abs(r[ok] - med))

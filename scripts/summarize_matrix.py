@@ -6,7 +6,6 @@ Tables: (1) sparse curve PINN vs DDN, mean +- std over seeds, paired per-seed di
 (3) all-data headline (10 seeds). Paired difference = DDN - PINN on the same seed (same terrestrial subset): positive = PINN better.
 """
 import argparse
-import re
 from pathlib import Path
 
 import numpy as np

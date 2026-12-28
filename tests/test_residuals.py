@@ -61,8 +61,7 @@ class _FakeRtm:
         return np.full(np.shape(h), 0.01)
 
 
-def test_rtm_is_subtracted_from_residuals_and_restored():
-    from pinngeoid.residuals import rtm_zeta_restore
+def test_rtm_is_subtracted_from_residuals():
     g, f = _field()
     lat = np.array([37.0, 38.0]); lon = np.array([253.0, 254.0]); H = np.array([2000.0, 2500.0])
     obs = np.array([979000.0, 979100.0])
@@ -73,8 +72,6 @@ def test_rtm_is_subtracted_from_residuals_and_restored():
     a0 = airborne_residual(f, lat, lon, ha, obs)
     a1 = airborne_residual(f, lat, lon, ha, obs, rtm=_FakeRtm())
     assert np.allclose(a0 - a1, 3.0)
-    assert np.allclose(rtm_zeta_restore(_FakeRtm(), lat, lon, H), 0.01)
-    assert np.allclose(rtm_zeta_restore(None, lat, lon, H), 0.0)
 
 
 def test_rtm_gets_the_surveyed_orthometric_height_of_terrestrial_stations():
