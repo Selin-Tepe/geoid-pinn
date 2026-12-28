@@ -45,4 +45,4 @@ Karşılaştırma (etiketsiz, kayıttan): PINN 4,97 ± 0,78, DDN 7,55 ± 0,85, h
 | 5' | 4.58 ± 0.55 | 8.98 ± 0.07 | 3 |
 | 10' | 4.92 ± 0.93 | 8.03 ± 1.09 | 3 |
 
-Not: Her satır GSVS17'de bir bakıştır; `docs/gsvs17_bakis_kaydi.md`'ye 'ayarsız matris, ayarlar FINAL_E ile aynı' diye tek satırla eklenir.
+Not: Her satır GSVS17'de bir bakıştır; `outputs/gsvs17_bakis_kaydi.md`'ye 'ayarsız matris, ayarlar FINAL_E ile aynı' diye tek satırla eklenir.

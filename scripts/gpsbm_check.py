@@ -1,6 +1,6 @@
 """Geoid-height check on historical GPS/levelling marks (GPSBM) for TUNING runs; GSVS17 is not used.
 
-Follows docs/overfitting_protocol.md item 2: marks within --exclude-km of any GSVS17 *station location*
+Follows the overfitting protocol (README): marks within --exclude-km of any GSVS17 *station location*
 (coordinates only, no GSVS17 values) are removed, the rest serve as a development geoid-height check.
 The marks give N_obs = h - H_navd88 (a geoid-type height, not a true zeta; datum offset removed by the mean),
 so absolute STDs are inflated by the N-zeta separation. Read the PAIRED numbers: STD of the REFB+RTM baseline

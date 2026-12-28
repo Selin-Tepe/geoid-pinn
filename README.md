@@ -1,90 +1,285 @@
 # pinn-geoid-colorado
 
-GEO4902E tasarım projesi: Colorado 1 cm jeoit deneyi bölgesinde fizik bilgili sinir ağı (PINN) ile (kuazi)jeoit modeli.
-PINN, aynı ağın fizik kısıtsız hali (DDN) ve klasik modellerle (ITU LSMSA/LSMHA, CGS, NGS) GSVS17 doğrulama hattında
-aynı kodla karşılaştırılır. GSVS17 eğitimde, ayar seçiminde ve erken durdurmada kullanılmaz.
+GEO4902E tasarım projesi: Colorado 1 cm jeoit deneyi bölgesinde (35–40° K, 250–258° D) fizik bilgili sinir ağı
+(PINN) ile (kuazi)jeoit modeli.
 
-Yöntem: kaldır–hesapla–geri ekle. Referans model (EIGEN-6C4, 2190 derece) ve arazi etkisi (RTM) gravite verisinden çıkarılır,
-kalan bozucu potansiyeli küçük bir ağ (tanh, 4 × 128) öğrenir; PINN'de arazinin üstünde Laplace denklemi de kayıp terimidir.
+**İçindekiler:** [Amaç](#amaç) · [Sonuçlar](#sonuçlar) · [Yöntem](#yöntem) · [Veri](#veri) · [Klasör yapısı](#klasör-yapısı) ·
+[Kurulum](#kurulum) · [Adım adım çalıştırma](#adım-adım-çalıştırma) · [Doğrulama kuralları](#doğrulama-kuralları) ·
+[Sınırlılıklar](#sınırlılıklar)
+
+## Amaç
+
+Soru şu: Laplace denklemiyle kısıtlanmış bir sinir ağı, aynı ağın fizik kısıtsız haline ve klasik jeoit modellerine
+göre ne kadar doğru ve karasal veri seyrekleştiğinde ne kadar dayanıklı?
+
+| Kısaltma | Anlamı |
+|---|---|
+| PINN | Gravite verisi + Laplace kaybı ile eğitilen ağ |
+| DDN | Aynı ağ, Laplace ağırlığı 0. Başka hiçbir fark yok |
+| Ağsız taban | Referans model + arazi etkisi (RTM), ağ yok |
+| Klasik modeller | ITU LSMSA, ITU LSMHA, CGS, NGS (Colorado deneyinde yayımlanmış ızgaralar) |
+
+Bütün modeller aynı kodla (`src/pinngeoid/evaluate.py`) GSVS17 doğrulama hattında (222 istasyon) karşılaştırılır.
 
 ## Sonuçlar
 
-GSVS17 ζ (yükseklik anomalisi) standart sapması, ortalama çıkarılmış, 222 istasyon, cm (küçük olan iyi):
+Ölçü: GSVS17 ζ (yükseklik anomalisi) farklarının ortalaması çıkarılmış standart sapması, cm. Küçük olan iyi.
 
-| Model | STD |
+### Ana karşılaştırma
+
+| Model | STD (cm) |
 |---|---|
 | CGS | 1,75 |
 | NGS | 2,47 |
 | ITU LSMHA | 2,94 |
 | ITU LSMSA | 3,05 |
 | Ağsız taban (EIGEN-6C4 + RTM) | 2,20 |
-| **PINN**, tüm veri, 10 seed | **2,20 ± 0,02** |
-| DDN, tüm veri, 10 seed | 2,44 ± 0,14 |
+| **PINN**, tüm gravite verisi, 10 seed | **2,20 ± 0,02** |
+| DDN, tüm gravite verisi, 10 seed | 2,44 ± 0,14 |
 
-- PINN, DDN'den tutarlı biçimde iyi (10/10 seed) ve çok daha kararlı, ancak ağsız tabandan ayrışmıyor.
-- Karasal veri 500 noktaya indirildiğinde PINN 2,30 ± 0,19, DDN 3,40 ± 0,87.
-- DDN'in tek tek seed sonuçları donanıma duyarlı (seed 0: GPU'da 2,49, CPU'da 2,68); PINN'inki değil.
+**Okuma:**
 
-Ayrıntı: [`results/kaggle_final_matrix/matrix_summary.md`](results/kaggle_final_matrix/matrix_summary.md) (ana matris, 105 koşu),
-[`results/eksik_analizler/`](results/eksik_analizler/) (ek analizler) ve
-[`docs/gsvs17_bakis_kaydi.md`](docs/gsvs17_bakis_kaydi.md) (GSVS17'de skorlanan her yapılandırma, olumsuz sonuçlar dahil).
+- **Ağ, ağsız tabandan ayrışmıyor.** PINN'in tabana göre kazancı yok (2,20'ye karşı 2,20). Blok-bootstrap ile
+  PINN − taban farkı 0,00 cm (50 km blok, %95 güven aralığı −0,12 ile +0,10).
+- PINN, DDN'den tutarlı biçimde iyi: GPU koşularında 10 seed'in 10'unda (ortalama fark 0,24 cm, p = 0,001), CPU
+  tekrarında 10'da 9. Fark, GSVS17'nin kendi doğruluğuna (yaklaşık 1,2 cm) göre küçüktür.
+- PINN'in tabana eklediği düzeltme küçüktür (istasyonlarda STD yaklaşık 0,35 cm) ve taban artığını azaltmaz.
+- En büyük iyileşme ağdan değil referans modelden geldi: ağsız taban xGEOID17RefB ile 2,93, EIGEN-6C4 ile 2,33 cm;
+  RTM düzeltmesi bunu 2,20 cm'ye indirdi.
+- DDN'in tek tek seed sonuçları donanıma duyarlıdır (seed 0: GPU'da 2,49, CPU'da 2,68); PINN'inki değil.
 
-## Kurulum
+### Seyrek veri
 
-Python 3.10 veya üstü. Komutlar depo kökünden çalıştırılır.
+Yalnız karasal gravite seyreltilir, havadan veri tam kalır. 5 seed, uzamsal blok doğrulaması ve erken durdurma.
 
-```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-pip install torch            # CPU / CUDA seçimi: https://pytorch.org/get-started/locally/
-pip install -e .
-pytest -q                    # 60 test
-```
+| Karasal nokta | PINN | DDN | PINN'in daha iyi olduğu seed |
+|---|---|---|---|
+| 500 | 2,30 ± 0,19 | 3,40 ± 0,87 | 4/5 |
+| 1000 | 2,27 ± 0,10 | 3,23 ± 0,64 | 5/5 |
+| 2000 | 2,20 ± 0,05 | 2,90 ± 0,70 | 5/5 |
+| 4000 | 2,18 ± 0,05 | 2,90 ± 0,77 | 4/5 |
+
+PINN taban düzeyinde kalıyor, DDN dağılıyor. Bu, PINN'in seyrek veriden yeni bilgi çıkardığı anlamına gelmez: ağ
+zaten tabanın üstüne az şey ekliyor.
+
+### Ablasyonlar ve mekânsal blok testi
+
+- **Laplace ağırlığı** (1000 nokta): w_L = 0 → 3,23; 10 → 2,24; 100 → 2,45; 1000 → 2,27; 10000 → 2,19. Yalnız ablasyon
+  için koşuldu, ayar seçmek için kullanılmadı.
+- **T ön bilgisi:** PINN, Laplace teriminin yanında bozucu potansiyele zayıf bir ön bilgi (w_T = 1) kullanır. Kaldırılırsa
+  1000 noktada 2,27 yerine **8,02 cm** çıkar.
+- **DDN için başka düzenlileştiriciler** (1000 nokta, 3 seed): ağırlık azaltma 1 → 3,15; 10 → 3,47; küçük ağ → 3,17
+  (düz DDN 3,33, PINN 2,27). Dropout ve gradyan cezası denenmedi.
+- **Blok dışarıda bırakma:** bir boylam bandındaki bütün gravite verisi çıkarılınca, bant içindeki istasyonlarda PINN
+  tabana yakın kalır (1,55 / 2,17 / 2,06; taban 1,59 / 2,10 / 1,97), DDN daha çok bozulur (2,15 / 2,34 / 1,96).
+
+### Olumsuz çıkan denemeler
+
+| Deneme | GSVS17 STD (cm) |
+|---|---|
+| GPS/nivelman ζ satırlarını eğitime eklemek (PINN / DDN) | 2,76 / 3,15: tabandan kötü |
+| Sentetik etiketle yoğunlaştırma (referans 1080 derece, PINN / DDN) | 4,6–5,0 / 8,0–9,3 |
+| Havadan veriden nokta kütle düzeltmesi | 2,50 |
+| Harmonik (nokta kütle) çözüm, EIGEN-6C4 2190 (RTM düzeltmesinden önce; o günkü taban 2,33) | 2,55 |
+| CGS benzeri klasik zincir (düzlemsel Stokes) | 2,18: tabandan belirgin farkı yok |
+| Gravite artığı üstünde SVR / GBM / GPR | 2,71 / 2,12 / 3,57 |
+| GPS/nivelman artığı üstünde SVR / GBM / GPR | 3,20 / 1,97 / 4,11 |
+
+GPS/nivelman satırlarındaki 1,97 cm, PINN ve DDN ile aynı veriyi kullanmaz (geometrik veri ekler), bu yüzden
+karşılaştırılamaz.
+
+Sayıların kaynağı: [`results/kaggle_final_matrix/matrix_summary.md`](results/kaggle_final_matrix/matrix_summary.md)
+(ana matris, 105 koşu), [`results/eksik_analizler/`](results/eksik_analizler/) (bootstrap, eğim RMS, ızgara),
+[`results/kaggle_gps/`](results/kaggle_gps/) ve [`outputs/gsvs17_bakis_kaydi.md`](outputs/gsvs17_bakis_kaydi.md).
+
+## Yöntem
+
+Kaldır–hesapla–geri ekle (remove–compute–restore):
+
+1. **Kaldır.** Referans modelin (EIGEN-6C4, derece 2190) ve arazi etkisinin (RTM) gravite karşılığı ölçülerden
+   çıkarılır. Karasal veri gravite anomalisi, havadan veri gravite bozukluğu olarak kullanılır. Karasal veriye
+   atmosfer düzeltmesi uygulanır; aykırı noktalar yalnız gravite verisinden (yerel medyan) işaretlenir.
+2. **Hesapla.** Kalan bozucu potansiyel T'yi küçük bir ağ öğrenir.
+3. **Geri ekle.** ζ = (T_ağ + T_referans) / γ + ζ_RTM.
+
+**Ağ** (`src/pinngeoid/models/mlp.py`): 4 gizli katman × 128, tanh. Girdi ECEF koordinatları (sabit normalleştirme)
+ve sayısal yükseklik modelinden iki arazi kanalı. Başlangıçta T = 0 olacak şekilde, donmuş başlangıç kopyası çıkarılır.
+
+**Kayıp** (`src/pinngeoid/train.py`):
+
+| Terim | Ne yapar | Ağırlık |
+|---|---|---|
+| Karasal gravite | T'den hesaplanan anomali ile artık arasındaki fark; büyük anket başına bir ofset | 1 |
+| Havadan gravite | Aynısı, gravite bozukluğu için | 1 |
+| Laplace (yalnız PINN) | Arazinin üstündeki rastgele noktalarda ∇²T = 0 | 1000 |
+| T ön bilgisi | Aynı noktalarda T'yi küçük tutar (ölçek 3 m²/s²); gravite yalnız T'nin türevlerini gördüğü için seviye kaymasını önler | 1 |
+
+**Nihai ayar:** AdamW, öğrenme oranı 10⁻³ → 10⁻⁵, adımda 4096 gravite noktası (0,05° hücre ortalaması) ve 2048
+kollokasyon noktası, tüm veriyle 3000 adım. Ayar 1,5° blok doğrulamasıyla seçildi.
+
+**RTM** (`src/pinngeoid/rtm.py`): yoğunluk 2400 kg/m³, referans yüzey penceresi 7,5′ (yalnız gravite artığına bakılarak
+seçildi). İstasyon referans yüzeyinin d kadar altındaysa harmonik süreklilik için graviteye Forsberg (1984) terimi
+−4πGρd, potansiyele de bunun integrali olan −2πGρd² eklenir. İkinci terim sonsuz plaka yaklaşımıyla burada
+türetilmiştir.
 
 ## Veri
 
+Ham veri depoda **yoktur**; `scripts/download_data.py` ile `data/raw/` altına indirilir (yaklaşık 600 MB).
+Adresler `configs/data_sources.yaml` içindedir (ISG, yedek olarak NGS).
+
+| Veri | Kullanımı |
+|---|---|
+| Karasal gravite | eğitim |
+| GRAV-D havadan gravite | eğitim |
+| SRTM yükseklik modeli | RTM, arazi girdisi, kollokasyon alt sınırı |
+| xGEOID17RefB | ilk referans model (karşılaştırma deneyleri) |
+| Tarihsel GPS/nivelman | ek kontrol ve ek veri denemeleri |
+| GSVS17 | yalnız doğrulama |
+| Klasik model ızgaraları (ISG) | karşılaştırma |
+
+Nihai referans model EIGEN-6C4 ayrıca [ICGEM](https://icgem.gfz-potsdam.de/)'den indirilir (yaklaşık 178 MB).
+
+## Klasör yapısı
+
+| Yol | İçerik |
+|---|---|
+| `src/pinngeoid/` | kütüphane: okuyucular (`io/`), referans alan (`ggm.py`), RTM, ağ, eğitim, değerlendirme |
+| `scripts/` | veri hazırlama, eğitim, deneyler ve analiz (aşağıda) |
+| `configs/` | bölge (`region/`), eğitim ayarları (`exp/`), veri adresleri |
+| `data/` | indirilen ve işlenen veri (git'e girmez) |
+| `outputs/` | koşu dosyaları, `results.parquet`, şekiller, GSVS17 bakış kaydı |
+| `results/` | nihai matrisin ve ek analizlerin sonuçları |
+| `tests/` | birim testleri ve sentetik veriyle uçtan uca testler |
+
+`scripts/` içindekiler:
+
+| Grup | Betikler |
+|---|---|
+| Veri | `download_data.py`, `inspect_data.py`, `prepare.py`, `add_survey_groups.py`, `recompute_rtm_zeta.py` |
+| Eğitim | `train.py` (tek koşu), `tune_sweep.py` (deney aşamaları), `run_stage_to.py`, `run_matrix.py` (ilk deney matrisi) |
+| Karşılaştırma tabanı | `eval_refb_only.py`, `evaluate_classical.py`, `baselines.py`, `ml_residual.py`, `chain_cgs.py`, `rbf_solve.py`, `rbf_survey.py`, `air_correction.py`, `hybrid.py` |
+| Ayar ve tanı | `tune_pseudo.py`, `tune_rbf.py`, `diagnose_pinn.py`, `diagnose_residuals.py`, `longwave_diag.py`, `check_rtm.py`, `ensemble_val.py`, `gpsbm_check.py` |
+| Ek deneyler | `make_synth_labels.py`, `make_gpsbm_obs.py`, `uncertainty.py`, `calibrate_uncertainty.py`, `rescore_restore.py` |
+| Analiz ve şekil | `summarize_matrix.py`, `summarize_a4.py`, `analyze_stations.py`, `make_grid.py`, `make_figures.py`, `make_thesis_figs.py`, `make_model_figs.py`, `make_fig2.py`, `make_fig7.py` |
+
+Her betiğin başındaki açıklama ne yaptığını ve nasıl çalıştırıldığını anlatır.
+
+## Kurulum
+
+Python 3.10 veya üstü. Bütün komutlar depo kökünden çalıştırılır.
+
 ```bash
-python scripts/download_data.py      # yaklaşık 740 MB, data/raw/ altına (git'e eklenmez)
+git clone https://github.com/Selin-Tepe/bitirme && cd bitirme
+python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+pip install torch                                       # CPU / CUDA seçimi: https://pytorch.org/get-started/locally/
+pip install -e .
+pytest -q                                               # 60 test
+```
+
+`baselines.py` ve `ml_residual.py` ayrıca `pip install scikit-learn` ister.
+
+Varsayılan cihaz, varsa CUDA, yoksa CPU'dur. Apple GPU (MPS) yalnız `--device mps` ile açılır; bazı Mac'lerde yakalanamayan
+biçimde çöktüğü için önerilmez.
+
+## Adım adım çalıştırma
+
+### 1. Veriyi indir
+
+```bash
+python scripts/download_data.py
 curl -L -o data/raw/EIGEN-6C4.gfc https://icgem.gfz-potsdam.de/getmodel/gfc/7fd8fe44aa1518cd79ca84300aef4b41ddb2364aef9e82b7cdaabdb60a9053f1/EIGEN-6C4.gfc
+```
+
+### 2. Hazırla (kaldır adımı)
+
+```bash
 python scripts/prepare.py --gfc data/raw/EIGEN-6C4.gfc --out data/processed/e6c4 --rtm-density 2400 --rtm-window 7.5
 ```
 
-Kaynaklar `configs/data_sources.yaml` içinde (NGS ve ISG açık erişim sayfaları). Hazırlık 4 çekirdekte yaklaşık 7 dakika sürer.
+4 çekirdekte yaklaşık 7 dakika sürer. `data/processed/e6c4/` altında artık gravite, referans alan önbelleği, arazi tavanı
+ve GSVS17 için RTM terimi oluşur. Eski deneyler başka işlenmiş kümeler kullanır (xGEOID17RefB, 1080 derece);
+bunlar `prepare.py`'nin `--gfc`, `--nmax` ve `--out` seçenekleriyle üretilir, ayarları bakış kaydındadır. Bazı tanı
+betikleri doğrudan `data/processed/` klasörünü okur.
 
-## Çalıştırma
+### 3. Ağsız taban ve klasik modeller
 
 ```bash
-# Ağsız taban ve klasik modeller
 python scripts/eval_refb_only.py --processed data/processed/e6c4
 python scripts/evaluate_classical.py
-
-# Nihai PINN ve DDN (tüm veri; seed 0-2, sonra 3-9). PINN koşusu CPU'da yaklaşık 5 dakika.
-python scripts/run_stage_to.py --stage FINAL_EA --out outputs/rerun
-python scripts/run_stage_to.py --stage FINAL_EA_SEEDS --out outputs/rerun
-
-# Tek koşu (tüm seçenekler: --help)
-python scripts/train.py --mode pinn --seed 0 --processed data/processed/e6c4
 ```
 
-Seyrek veri, Laplace ağırlığı ve mekânsal blok deneyleri `scripts/tune_sweep.py` içindeki `FINAL_SPARSE`, `FINAL_WL`,
-`FINAL_BLOCK` aşamalarıdır; GPU'da çalıştırmak için [`docs/kaggle_rehberi.md`](docs/kaggle_rehberi.md). Her GSVS17 skoru
-bakış kaydına eklenir.
+### 4. Nihai PINN ve DDN
 
-Analiz ve şekiller: `scripts/analyze_stations.py` (düzeltme, bootstrap, eğim RMS), `scripts/make_grid.py` (1′ ISG ızgarası),
-`scripts/make_figures.py`, `make_thesis_figs.py`, `make_model_figs.py`, `make_fig2.py`, `make_fig7.py` (şekiller).
+```bash
+python scripts/run_stage_to.py --stage FINAL_EA --out outputs/yeni          # seed 0-2
+python scripts/run_stage_to.py --stage FINAL_EA_SEEDS --out outputs/yeni    # seed 3-9
+```
 
-## Depo düzeni
+Depodaki `outputs/rerun/` bu koşuların kayıtlı çıktılarıdır (ağırlık dosyaları hariç).
 
-| Klasör | İçerik |
-|---|---|
-| `src/pinngeoid/` | kütüphane: okuyucular, referans alan ve RTM, ağ, eğitim, değerlendirme |
-| `scripts/` | veri hazırlama, eğitim, deneyler (olumsuz sonuç verenler dahil), analiz |
-| `configs/` | bölge, veri kaynakları ve eğitim ayarları |
-| `tests/` | birim testleri ve sentetik veriyle uçtan uca testler |
-| `results/`, `outputs/` | kayıtlı sonuçlar ve koşu dosyaları |
-| `docs/` | plan, bakış kaydı, aşırı öğrenme protokolü, çalışma notları |
+Bir PINN koşusu 4 çekirdekli CPU'da yaklaşık 5 dakika sürer. Tek koşu için:
 
-## Bilinen sınırlar
+```bash
+python scripts/train.py --mode pinn --seed 0 --processed data/processed/e6c4     # --help: bütün seçenekler
+```
 
-- Gel-git sistemi dönüşümü uygulanmadı (doğrulanmış formül yok); modellerin sistemleri `outputs/gate_report.txt` içinde.
-- GSVS17 tek bir hat (yaklaşık 37,2–37,7° K enlemi); sonuçlar bölgenin tamamına genellenemez.
+Aynı ayarla bitmiş bir koşu atlanır.
+
+### 5. Seyrek veri, ablasyon ve blok testi
+
+Bu aşamalar GPU'da koşuldu (Kaggle T4; toplam matris yaklaşık 3,4 GPU saati):
+
+```bash
+python scripts/tune_sweep.py --stage FINAL_SPARSE --device cuda   # 40 koşu
+python scripts/tune_sweep.py --stage FINAL_WL --device cuda       # 9 koşu
+python scripts/tune_sweep.py --stage FINAL_BLOCK --device cuda    # 18 koşu
+python scripts/summarize_matrix.py                                # outputs/matrix_summary.md
+```
+
+`--dry-run` komutları çalıştırmadan listeler. GPS/nivelman aşamaları (`FINAL_GPS*`) önce `make_gpsbm_obs.py`,
+sentetik etiket aşaması (`FINAL_SYN`) önce `make_synth_labels.py` ister.
+
+### 6. Analiz ve şekiller
+
+```bash
+python scripts/analyze_stations.py        # kayıtlı koşulardan düzeltme, bootstrap, eğim RMS -> results/eksik_analizler/
+python scripts/make_grid.py --runs outputs/yeni/runs --run 'PINN_A_nall_s0_*FINALea6c4_pinn_s0*'   # 1' ISG ızgarası
+```
+
+Şekiller: `make_figures.py`, `make_thesis_figs.py`, `make_model_figs.py`, `make_fig2.py`, `make_fig7.py`.
+
+## Doğrulama kuralları
+
+- GSVS17 eğitimde ve erken durdurmada hiç kullanılmaz; bitmiş model bir kez skorlanır. Nihai ağ ve RTM ayarları
+  gravite doğrulamasıyla seçildi; ilk geliştirme koşularının bir kısmında ise karar GSVS17 görüldükten sonra verildi
+  (bakış kaydı, satır 1).
+- Doğrulama, gravite verisinin bütün uzamsal bloklarının ayrılmasıyla yapılır (%20); rastgele nokta ayırma komşu
+  noktalar yüzünden sızıntı yaratır. En iyi ağırlıklar geri yüklenir, eğitim–doğrulama farkı her koşuda kaydedilir.
+- PINN ve DDN aynı seed'de aynı veri alt kümesini görür.
+- GSVS17'de skorlanan her yapılandırma, olumsuz olanlar dahil, [bakış kaydında](outputs/gsvs17_bakis_kaydi.md)
+  tutulur.
+
+### GSVS17'nin etkilediği kararlar
+
+GSVS17 saf bir test kümesi **değildir**. Yaklaşık 210 koşu GSVS17'de skorlandı ve üç karar ondan etkilenmiştir:
+
+1. **Referans model.** xGEOID17RefB'den EIGEN-6C4'e geçiş, GSVS17 artık haritasının incelenmesiyle başladı. Ana
+   iyileşme bu karardan geldi.
+2. **RTM potansiyel düzeltmesi.** Eksik terim, GSVS17 artıklarındaki bir sıçrama incelenirken bulundu. Terimin değeri
+   uydurmayla değil türetmeyle belirlenir.
+3. **PINN'de T ön bilgisi.** İlk nihai PINN skorları görüldükten sonra eklendi (önsüz PINN 34,7 cm çıkmıştı; `FINAL_PRIOR`).
+
+Bu yüzden GSVS17 değerleri, hiç görülmemiş kontrol noktalarındaki doğruluk için iyimser olabilir.
+
+## Sınırlılıklar
+
+- Ağ, ağsız tabandan ayrışmıyor; CGS'nin 1,75 cm'lik sonucuna ulaşılmadı.
+- GSVS17 tek bir hattır (yaklaşık 37,2–37,7° K). Taban artığı yaklaşık 73 km boyunca ilişkili olduğundan 222 istasyon
+  yaklaşık 11 bağımsız örneğe karşılık gelir. Sonuçlar bölgenin tamamına genellenemez.
+- Tek bölge denendi.
+- EIGEN-6C4 eğitimde kullanılan graviteyle örtüşen veri içeriyor olabilir; örtüşme doğrulanamadı.
+- Gel-git sistemi dönüşümü uygulanmadı (doğrulanmış formül yok). Modellerin sistemleri `outputs/gate_report.txt` içinde.
+- Belirsizlik haritası (`uncertainty.py`, medyan 3,5 cm) kalibre edilmiş bir güven aralığı değildir; büyük kısmı referans
+  modelin küresel formal hatasından gelir.
+- DDN için dropout ve gradyan cezası, CNN hibrit mimari ve değiştirilmiş çekirdekli Helmert yoğunlaştırması denenmedi.

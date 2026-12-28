@@ -106,7 +106,7 @@ def main():
             L.append(f"| {int(sp)}' | {fmt(P.mean())} ± {fmt(P.std())} | {fmt(D.mean())} ± {fmt(D.std())} | {len(P)} |")
     else:
         L.append("(FINAL_SYN sonucu bulunamadı)")
-    L += ["", "Not: Her satır GSVS17'de bir bakıştır; `docs/gsvs17_bakis_kaydi.md`'ye 'ayarsız matris, ayarlar FINAL_E ile aynı' diye tek satırla eklenir."]
+    L += ["", "Not: Her satır GSVS17'de bir bakıştır; `outputs/gsvs17_bakis_kaydi.md`'ye 'ayarsız matris, ayarlar FINAL_E ile aynı' diye tek satırla eklenir."]
     Path(a.out).write_text("\n".join(L) + "\n", encoding="utf-8")
     print("\n".join(L))
 
