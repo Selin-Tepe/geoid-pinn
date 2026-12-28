@@ -295,6 +295,10 @@ Bu yüzden GSVS17 değerleri, hiç görülmemiş kontrol noktalarındaki doğrul
 - Geoit–kuasigeoit ayrımı basit Bouguer anomalisiyle hesaplanır; bu, nivelman yüksekliklerinin normal yüksekliğe
   dönüşümüyle 0,03 cm içinde aynıdır. Onun yerine CGS veya NGS ızgara ayrımı kullanılsaydı STD'ler 0,05–0,5 cm büyürdü
   (PINN tabandan 0,1–0,2 cm kötü, DDN yine PINN'den kötü).
+- Karasal anomalide normal yerçekimi, normal yükseklik yerine ortometrik yükseklikte hesaplanır (ortalama 0,16 mGal
+  fark). Düzeltilerek yeniden eğitildiğinde PINN'in STD'si en fazla 0,01 cm değişir (`scripts/sens_normal_height.py`).
+- DDN'in PINN'den kötü olması uzun eğitimden kaynaklanmıyor: ikisi de aynı kuralla (blok ayırma + erken durdurma, 10
+  tohum) eğitildiğinde PINN 2,22 ± 0,05, DDN 2,65 ± 0,42 cm (`outputs/sens_e10/`).
 - Hataların ve model farklarının dalga boyu dağılımı `outputs/duyarlilik/psd_*.csv` içindedir.
 - Belirsizlik haritası (`uncertainty.py`, medyan 3,5 cm) kalibre edilmiş bir güven aralığı değildir; büyük kısmı referans
   modelin küresel formal hatasından gelir.
