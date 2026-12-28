@@ -1,5 +1,5 @@
 import numpy as np
-from pinngeoid.coords import geodetic_to_ecef, ecef_to_geodetic, wrap_lon, Normaliser
+from pinngeoid.coords import geodetic_to_ecef, ecef_to_geodetic, wrap_lon
 from pinngeoid import conventions as C
 
 def test_roundtrip_mm():
@@ -20,12 +20,6 @@ def test_known_point():
 def test_wrap_lon():
     assert abs(wrap_lon(-105.0) - 255.0) < 1e-12
     assert abs(wrap_lon(255.0, "-180-180") + 105.0) < 1e-12
-
-def test_normaliser_maps_into_unit_box():
-    x, y, z = geodetic_to_ecef(np.array([35.0, 40.0]), np.array([250.0, 258.0]), np.array([1000.0, 5000.0]))
-    n = Normaliser.from_points(x, y, z)
-    for v, c, h in ((x, n.centre[0], n.half[0]), (y, n.centre[1], n.half[1]), (z, n.centre[2], n.half[2])):
-        assert np.all(np.abs((v - c) / h) <= 1.0)
 
 def test_normal_gravity_values():
     assert abs(C.normal_gravity(0.0) - C.GAMMA_E) < 1e-9

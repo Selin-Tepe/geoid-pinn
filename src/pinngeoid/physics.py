@@ -23,17 +23,8 @@ def potential_derivatives(model, xyz, laplacian=True):
     return t, g, lap
 
 
-def gravity_terms(t, g, xyz):
-    """Gravity disturbance and anomaly [m s^-2] from T and its gradient at xyz."""
-    r = xyz.norm(dim=1)
-    dt_dr = (g * xyz).sum(dim=1) / r
-    dist = -dt_dr
-    anom = -dt_dr - 2.0 * t / r
-    return dist, anom
-
-
 def gravity_terms_rhat(t, g, rhat, r):
-    """Same as gravity_terms but with precomputed unit radial vector and radius (float64 constants).
+    """Gravity disturbance and anomaly [m s^-2] from T and its gradient, with precomputed unit radial vector and radius.
 
     Lets the network work on small centre-relative coordinates (float32-safe) while the radial
     direction still comes from the absolute position.

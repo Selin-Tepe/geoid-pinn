@@ -20,15 +20,13 @@ def load_region(name="colorado"):
 
 
 def pick_device(prefer=None):
-    """cuda > mps > cpu. MPS has no float64, so the default dtype float32 is required there."""
+    """cuda > cpu. MPS only when explicitly requested (it aborts uncatchably on some Macs; float32 only)."""
     os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
     import torch
     if prefer:
         return prefer
     if torch.cuda.is_available():
         return "cuda"
-    if getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():
-        return "mps"
     return "cpu"
 
 
@@ -62,3 +60,20 @@ def region_geometry(rcfg):
     mn, mx = pts.min(axis=0), pts.max(axis=0)
     pad = 0.05 * (mx - mn)
     return dict(centre=(mn + mx) / 2, span=(mx - mn) / 2 + pad)
+
+
+def load_observations(processed):
+    """<processed>/observations.parquet without the flagged outliers."""
+    import pandas as pd
+    obs = pd.read_parquet(Path(processed) / "observations.parquet")
+    return obs[~obs["outlier"]].reset_index(drop=True)
+
+
+def load_train_region(rc, processed):
+    """Region dict for training / prediction: ECEF normalisation box, lat/lon limits, terrain ceiling and DEM
+    (needs processed/dem_ceiling.npz from scripts/prepare.py)."""
+    from .io.dem import TerrainCeiling
+    z = np.load(Path(processed) / "dem_ceiling.npz")
+    return dict(**region_geometry(rc), lat=tuple(rc["lat"]), lon=tuple(rc["lon"]),
+                h_lo=TerrainCeiling(z["lat"], z["lon"], z["z"]), h_hi=rc["collocation"]["h_hi"],
+                dem=dict(lat=z["lat"], lon=z["lon"], z=z["z"]))

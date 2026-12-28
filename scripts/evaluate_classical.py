@@ -12,7 +12,6 @@ from pathlib import Path
 import sys
 
 import numpy as np
-import pandas as pd
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -58,7 +57,7 @@ def main():
             rows.append(r)
         return mask
 
-    mg = run("GSVS17", gsvs, "geoid", "G")
+    run("GSVS17", gsvs, "geoid", "G")
     mq = run("GSVS17", gsvs, "zeta", "Q")
     run("GPS/levelling marks", gps, "geoid", "G")
 
@@ -86,7 +85,7 @@ def main():
     say("columns in the same order: " + ", ".join(names))
     say("A tide-free model (e.g. CGS) against zero-tide ones shows up here as a few-cm tilt.")
 
-    df = append_results(ROOT / "outputs" / "results.parquet", rows)
+    append_results(ROOT / "outputs" / "results.parquet", rows)
     (ROOT / "outputs").mkdir(exist_ok=True)
     (ROOT / "outputs" / "gate_report.txt").write_text("\n".join(out_lines), encoding="utf-8")
     say(f"\nwrote outputs/gate_report.txt and {len(rows)} rows to outputs/results.parquet")

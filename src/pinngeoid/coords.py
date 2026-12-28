@@ -31,18 +31,3 @@ def ecef_to_geodetic(x, y, z, iters=8):
 def wrap_lon(lon_deg, convention="0-360"):
     lon = np.asarray(lon_deg, float)
     return np.mod(lon, 360.0) if convention == "0-360" else (lon + 180.0) % 360.0 - 180.0
-
-
-class Normaliser:
-    """Fixed affine map  x_norm = (x - centre) / half_range  from region bounds (not learned)."""
-
-    def __init__(self, xyz_min, xyz_max):
-        self.centre = 0.5 * (np.asarray(xyz_min, float) + np.asarray(xyz_max, float))
-        self.half = 0.5 * (np.asarray(xyz_max, float) - np.asarray(xyz_min, float))
-
-    @classmethod
-    def from_points(cls, x, y, z, pad=0.05):
-        mn = np.array([np.min(x), np.min(y), np.min(z)])
-        mx = np.array([np.max(x), np.max(y), np.max(z)])
-        span = mx - mn
-        return cls(mn - pad * span, mx + pad * span)

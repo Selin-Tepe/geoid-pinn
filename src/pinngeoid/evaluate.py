@@ -11,9 +11,16 @@ SLOPE_BINS_KM = [0, 1, 2, 5, 10, 20, 50, 100, 200, 500]
 
 
 def git_commit():
+    """Short commit hash of the repo (+ '-dirty' if tracked files are modified). Works from any cwd and
+    finds Git for Windows even when it is not on PATH."""
+    import shutil
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    exe = shutil.which("git") or r"C:\Program Files\Git\cmd\git.exe"
     try:
-        return subprocess.check_output(["git", "rev-parse", "--short", "HEAD"],
-                                       stderr=subprocess.DEVNULL, text=True).strip()
+        run = lambda *a: subprocess.check_output([exe, *a], cwd=root, stderr=subprocess.DEVNULL, text=True).strip()
+        h = run("rev-parse", "--short", "HEAD")
+        return h + ("-dirty" if run("status", "--porcelain", "--untracked-files=no") else "")
     except Exception:
         return "unknown"
 
@@ -57,12 +64,31 @@ def evaluate(pred, validation: pd.DataFrame, cluster: str, quantity: str = "zeta
 
 
 def append_results(path, rows):
-    """Append rows (list of dicts) to a parquet file; existing rows are kept."""
+    """Append rows (list of dicts) to a parquet file; existing rows are kept.
+
+    Safe for parallel workers (tune_sweep --workers 2): the read-modify-write is serialised by a file lock and the file is
+    replaced atomically, so a concurrent reader/writer can never see a half-written parquet."""
+    import os
     path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
     new = pd.DataFrame(rows)
     new["commit"] = git_commit()
-    if path.exists():
-        new = pd.concat([pd.read_parquet(path), new], ignore_index=True)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    new.to_parquet(path, index=False)
+    lock = open(str(path) + ".lock", "w")
+    try:
+        try:
+            import fcntl
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        except ImportError:                                  # Windows: single worker assumed
+            pass
+        if path.exists():
+            try:
+                new = pd.concat([pd.read_parquet(path), new], ignore_index=True)
+            except Exception as e:                           # damaged file: keep it aside, rebuild later from runs/*/metrics.json
+                path.replace(path.with_suffix(".damaged.parquet"))
+                print(f"results.parquet unreadable ({e!r}); moved aside")
+        tmp = path.with_suffix(".tmp.parquet")
+        new.to_parquet(tmp, index=False)
+        os.replace(tmp, path)
+    finally:
+        lock.close()
     return new
