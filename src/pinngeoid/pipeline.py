@@ -60,3 +60,13 @@ def region_geometry(rcfg):
     mn, mx = pts.min(axis=0), pts.max(axis=0)
     pad = 0.05 * (mx - mn)
     return dict(centre=(mn + mx) / 2, span=(mx - mn) / 2 + pad)
+
+
+def load_train_region(rc, processed):
+    """Region dict for training / prediction: ECEF normalisation box, lat/lon limits, terrain ceiling and DEM
+    (needs processed/dem_ceiling.npz from scripts/prepare.py)."""
+    from .io.dem import TerrainCeiling
+    z = np.load(Path(processed) / "dem_ceiling.npz")
+    return dict(**region_geometry(rc), lat=tuple(rc["lat"]), lon=tuple(rc["lon"]),
+                h_lo=TerrainCeiling(z["lat"], z["lon"], z["z"]), h_hi=rc["collocation"]["h_hi"],
+                dem=dict(lat=z["lat"], lon=z["lon"], z=z["z"]))

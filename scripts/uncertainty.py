@@ -13,13 +13,12 @@ import argparse, json, sys
 from pathlib import Path
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import numpy as np, pandas as pd, torch, yaml
+import numpy as np, pandas as pd, yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src")); sys.path.insert(0, str(ROOT / "scripts"))
 from pinngeoid import conventions as C                                      # noqa: E402
-from pinngeoid.io.dem import TerrainCeiling                                 # noqa: E402
 from pinngeoid.io.gpsbm import read_gpsbm                                   # noqa: E402
-from pinngeoid.pipeline import load_region, pick_device, region_geometry    # noqa: E402
+from pinngeoid.pipeline import load_region, pick_device, load_train_region    # noqa: E402
 from pinngeoid.predictors import GridPredictor, NetPredictor                # noqa: E402
 from pinngeoid.residuals import RefbField                                   # noqa: E402
 from pinngeoid.rtm import RtmConfig, RtmModel, read_dem_grd                 # noqa: E402
@@ -39,9 +38,7 @@ def main():
     run = sorted((ROOT / "outputs/runs").glob("PINN_*_alldata_FINALea6c4_pinn_s0*"))[0]
     meta = json.load(open(run / "config.json")); cfg = {k: v for k, v in meta["cfg"].items() if k not in ("feat_shape", "feat_box")}
     obs = pd.read_parquet(PROC / "observations.parquet"); obs = obs[~obs["outlier"]].reset_index(drop=True)
-    z = np.load(PROC / "dem_ceiling.npz")
-    region = dict(**region_geometry(rc), lat=tuple(rc["lat"]), lon=tuple(rc["lon"]),
-                  h_lo=TerrainCeiling(z["lat"], z["lon"], z["z"]), h_hi=rc["collocation"]["h_hi"], dem=dict(lat=z["lat"], lon=z["lon"], z=z["z"]))
+    region = load_train_region(rc, PROC)
 
     # evaluation points: map grid at terrain height, and the GPS/levelling marks
     dem, lat0, lon0, step = read_dem_grd(raw / rc["raw_files"]["dem"])

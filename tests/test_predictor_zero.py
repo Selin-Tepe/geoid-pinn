@@ -1,5 +1,4 @@
 import numpy as np
-import torch
 
 from pinngeoid import conventions as C
 from pinngeoid.models.mlp import PotentialNet

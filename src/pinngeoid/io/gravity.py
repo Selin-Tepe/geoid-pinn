@@ -3,9 +3,7 @@
 Both files contain *absolute* gravity (~979 000 mGal), not anomalies; the normal-gravity
 reduction happens later in residuals.py. Longitudes are returned in 0..360 for both.
 """
-from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
 from ..coords import wrap_lon

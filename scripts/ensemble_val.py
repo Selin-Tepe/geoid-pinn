@@ -12,9 +12,8 @@ import numpy as np, pandas as pd, torch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from pinngeoid.pipeline import load_region, region_geometry
+from pinngeoid.pipeline import load_region, load_train_region
 from pinngeoid.splits import spatial_block_split, cell_average
-from pinngeoid.io.dem import TerrainCeiling
 from pinngeoid.train import _prep, _data_residuals, build_model, TrainResult
 
 
@@ -36,11 +35,8 @@ def main():
     _, va = spatial_block_split(obs, rc["split"]["block_deg"], rc["split"]["val_frac"], rc["split"]["seed"])
     tr_all, _ = spatial_block_split(obs, rc["split"]["block_deg"], rc["split"]["val_frac"], rc["split"]["seed"])
     va = cell_average(va, cfg0["cell_deg"])
-    z = np.load(proc / "dem_ceiling.npz")
-    region = dict(**region_geometry(rc), lat=tuple(rc["lat"]), lon=tuple(rc["lon"]),
-                  h_lo=TerrainCeiling(z["lat"], z["lon"], z["z"]), h_hi=rc["collocation"]["h_hi"])
+    region = load_train_region(rc, proc)
     d = _prep(va, np.asarray(region["centre"], float), torch.float32, "cpu")
-    scale0 = None
     preds, members = [], []
     for dd in dirs:
         cfg = json.load(open(dd / "config.json"))["cfg"]

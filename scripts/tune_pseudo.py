@@ -18,8 +18,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from pinngeoid import conventions as C                                              # noqa: E402
-from pinngeoid.io.dem import TerrainCeiling                                         # noqa: E402
-from pinngeoid.pipeline import load_region, load_yaml, pick_device, region_geometry  # noqa: E402
+from pinngeoid.pipeline import load_region, load_yaml, pick_device, load_train_region  # noqa: E402
 from pinngeoid.residuals import RefbField                                           # noqa: E402
 from pinngeoid.rtm import RtmConfig, RtmModel                                       # noqa: E402
 from pinngeoid.splits import cell_average, spatial_block_split                      # noqa: E402
@@ -103,10 +102,7 @@ def main():
     obs = obs[~obs["outlier"]].reset_index(drop=True)
     tr, va = spatial_block_split(obs, 0.5, rc["split"]["val_frac"], rc["split"]["seed"])
     tr, va = cell_average(tr, 0.05), cell_average(va, 0.05)
-    z = np.load(PROC / "dem_ceiling.npz")
-    region = dict(**region_geometry(rc), lat=tuple(rc["lat"]), lon=tuple(rc["lon"]),
-                  h_lo=TerrainCeiling(z["lat"], z["lon"], z["z"]), h_hi=rc["collocation"]["h_hi"],
-                  dem=dict(lat=z["lat"], lon=z["lon"], z=z["z"]))
+    region = load_train_region(rc, PROC)
     field = RefbField.load(PROC / "refb_levels.npz")
     rows = []
     for name, extra in SETS[a.set]:

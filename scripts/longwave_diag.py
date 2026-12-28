@@ -75,7 +75,6 @@ def main():
     zb_obs = gb["N_obs"].to_numpy() - sepb
     gamb = C.normal_gravity_at_height(bl, bh)
     baseb = RefbField.load(proc / "refb_levels.npz").eval(bl, bo, bh)[0] / gamb
-    from pinngeoid.rtm import RtmConfig, RtmModel  # noqa
     ok = np.isfinite(zb_obs) & (bl > 36.0) & (bl < 39.0) & (bo > 251.0) & (bo < 257.0)
     bstd = lambda v: 100 * np.nanstd((v - zb_obs)[ok])
     Qb = {n: GridPredictor.from_file(raw / Path(u["Q"]).name, "Q", n).zeta(bl, bo, bh) for n, u in cfg["comparison_models"].items()}

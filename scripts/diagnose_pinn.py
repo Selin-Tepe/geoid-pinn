@@ -18,9 +18,8 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src")); sys.path.insert(0, str(ROOT / "scripts"))
 from pinngeoid import conventions as C, rbf                                          # noqa: E402
-from pinngeoid.io.dem import TerrainCeiling                                          # noqa: E402
 from pinngeoid.io.gsvs import read_gsvs17                                            # noqa: E402
-from pinngeoid.pipeline import load_region, load_yaml, pick_device, region_geometry   # noqa: E402
+from pinngeoid.pipeline import load_region, load_yaml, pick_device, load_train_region   # noqa: E402
 from pinngeoid.residuals import RefbField                                            # noqa: E402
 from pinngeoid.splits import cell_average, spatial_block_split                       # noqa: E402
 import rbf_solve as S                                                                # noqa: E402
@@ -118,10 +117,7 @@ def main():
             pred = {k: rbf.potential_matrix(rbf.ecef(v.lat.to_numpy(), v.lon.to_numpy(), v.h.to_numpy()), src) @ (c[:-1] * depth ** 2)
                     / C.normal_gravity_at_height(v.lat.to_numpy(), v.h.to_numpy()) for k, v in sets.items()}
             report(f"RBF_d{depth_km:g}_lam{lam:g}", pred)
-    z = np.load(PROC / "dem_ceiling.npz")
-    region = dict(**region_geometry(rc), lat=tuple(rc["lat"]), lon=tuple(rc["lon"]),
-                  h_lo=TerrainCeiling(z["lat"], z["lon"], z["z"]), h_hi=rc["collocation"]["h_hi"],
-                  dem=dict(lat=z["lat"], lon=z["lon"], z=z["z"]))
+    region = load_train_region(rc, PROC)
     for name, extra in {"capacity": CAPACITY, "opt": OPT}.get(a.set, CONFIGS):
         if a.only and name not in a.only:
             continue

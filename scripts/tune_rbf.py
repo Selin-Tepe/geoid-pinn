@@ -19,7 +19,6 @@ sys.path.insert(0, str(ROOT / "src")); sys.path.insert(0, str(ROOT / "scripts"))
 from pinngeoid import conventions as C, rbf                      # noqa: E402
 from pinngeoid.io.gsvs import read_gsvs17                        # noqa: E402
 from pinngeoid.residuals import RefbField                        # noqa: E402
-from pinngeoid.rtm import RtmConfig, RtmModel                    # noqa: E402
 from pinngeoid.surveys import assign_groups                      # noqa: E402
 import rbf_solve as S                                            # noqa: E402
 

@@ -91,11 +91,6 @@ def airborne_residual(field, lat, lon, h, g_mgal, rtm=None):
     return res
 
 
-def rtm_zeta_restore(rtm, lat, lon, h):
-    """RTM height-anomaly term [m] to ADD back at the restore step (zero if no RTM was used)."""
-    return np.zeros_like(np.asarray(h, float)) if rtm is None else rtm.zeta(lat, lon, h)
-
-
 def _geocentric_r(lat, h):
     from .coords import geodetic_to_ecef
     x, y, z = geodetic_to_ecef(lat, np.zeros_like(lat), h)
