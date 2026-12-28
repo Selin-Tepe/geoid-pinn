@@ -127,10 +127,10 @@ def main():
     fig, ax = plt.subplots(figsize=(8, 4.8))
     for n in ("base", "PINN", "DDN", "CGS", "NGS"):
         lam, p = curves[n]
-        k = 7                                                       # running mean over neighbouring frequencies, for reading only
-        ax.loglog(lam[k // 2:-(k // 2)], np.convolve(p, np.ones(k) / k, "valid"), label=n, lw=1.2)
+        sm = pd.Series(p).rolling(7, center=True, min_periods=1).mean()   # running mean over neighbouring frequencies, for reading only
+        ax.loglog(lam, sm, label=n, lw=1.2)
     ax.set_xlabel("dalga boyu (km)"); ax.set_ylabel("güç (cm², frekans başına)"); ax.invert_xaxis(); ax.legend()
-    ax.set_title("GSVS17 farklarının (model − gözlem) spektrumu, 7 noktalık yumuşatma")
+    ax.set_title("GSVS17 farklarının (model − gözlem) spektrumu, 7 noktalık kayan ortalama")
     fig.tight_layout(); fig.savefig(out / "psd_gsvs17.png", dpi=150)
 
 

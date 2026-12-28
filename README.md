@@ -282,8 +282,20 @@ Bu yüzden GSVS17 değerleri, hiç görülmemiş kontrol noktalarındaki doğrul
 - GSVS17 tek bir hattır (yaklaşık 37,2–37,7° K). Taban artığı yaklaşık 73 km boyunca ilişkili olduğundan 222 istasyon
   yaklaşık 11 bağımsız örneğe karşılık gelir. Sonuçlar bölgenin tamamına genellenemez.
 - Tek bölge denendi.
-- EIGEN-6C4 eğitimde kullanılan graviteyle örtüşen veri içeriyor olabilir; örtüşme doğrulanamadı.
-- Gel-git sistemi dönüşümü uygulanmadı (doğrulanmış formül yok). Modellerin sistemleri `outputs/gate_report.txt` içinde.
+- EIGEN-6C4 eğitimde kullanılan graviteyle örtüşen veri içeriyor olabilir; hangi noktaları kullandığı yayımlanmadığı için
+  örtüşme ölçülemiyor. Dolaylı sınama (`scripts/sens_eigen_overlap.py`): modelin n > 300 bandındaki sinyali (17,7 mGal)
+  bağımsız GRAV-D uçak verisiyle 2,8 mGal içinde uyuşuyor, yani model bu bölgede yüzey gravitesi bilgisi içeriyor
+  (belgesine göre karalarda EGM2008).
+- GSVS17 dışındaki 194 GPS/nivelman noktası ikinci doğrulama olarak ayırt edici değil: ağsız taban 5,98, PINN 6,03,
+  DDN 6,03 cm (`scripts/sens_gpsbm.py`).
+- GPS/nivelman artığıyla ML sonucu sağlam değil: GSVS17'ye 5 km'den yakın 10 nokta çıkarılınca GBM 1,97 cm'den
+  2,26 cm'ye döner (`scripts/sens_ml_gpsbm.py`).
+- Gel-git sistemi dönüşümü uygulanmadı. Olası bir sistem uyumsuzluğunun GSVS17 STD'sine etkisi en fazla 0,04 cm
+  (`scripts/sens_vertical.py`). Modellerin sistemleri `outputs/gate_report.txt` içinde.
+- Geoit–kuasigeoit ayrımı basit Bouguer anomalisiyle hesaplanır; bu, nivelman yüksekliklerinin normal yüksekliğe
+  dönüşümüyle 0,03 cm içinde aynıdır. Onun yerine CGS veya NGS ızgara ayrımı kullanılsaydı STD'ler 0,05–0,5 cm büyürdü
+  (PINN tabandan 0,1–0,2 cm kötü, DDN yine PINN'den kötü).
+- Hataların ve model farklarının dalga boyu dağılımı `outputs/duyarlilik/psd_*.csv` içindedir.
 - Belirsizlik haritası (`uncertainty.py`, medyan 3,5 cm) kalibre edilmiş bir güven aralığı değildir; büyük kısmı referans
   modelin küresel formal hatasından gelir.
 - DDN için dropout ve gradyan cezası, CNN hibrit mimari ve değiştirilmiş çekirdekli Helmert yoğunlaştırması denenmedi.
