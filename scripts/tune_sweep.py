@@ -168,9 +168,9 @@ STAGES["FINAL_EA"] = [(n.replace("FINALe6c4", "FINALea6c4"), [*a, "--all-data", 
                       for n, a in STAGES["FINAL_E"]]
 
 
-# ---- Bitirme 2 final matrix (run on Kaggle; docs/kaggle_rehberi.md) ------------------------------------------------
+# ---- Bitirme 2 final matrix (run on a Kaggle GPU; see README) ------------------------------------------------
 # Settings are FINAL_E's (fixed beforehand, validation-only, EIGEN-6C4). Nothing below is tuned on GSVS17; every run
-# is a GSVS17 look and must be added to docs/gsvs17_bakis_kaydi.md. Later arguments override earlier ones (argparse).
+# is a GSVS17 look and must be added to outputs/gsvs17_bakis_kaydi.md. Later arguments override earlier ones (argparse).
 _FE = {m: dict(STAGES["FINAL_E"])[f"FINALe6c4_{m}_s0"] if f"FINALe6c4_{m}_s0" in dict(STAGES["FINAL_E"]) else None
        for m in ("pinn", "ddn")}
 
