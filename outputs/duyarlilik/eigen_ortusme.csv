@@ -1,0 +1,20 @@
+test,quantity,size,n,std_mgal,corr
+band,EIGEN n>300 signal along flights,points,254665,17.74551020347227,
+band,airborne - EIGEN - RTM,points,254665,2.8064774981153118,
+band,airborne - EIGEN(n<=300) - RTM,points,254665,16.775532907251666,
+residual,"terrestrial residual, upward continued",0.1 deg,2398,1.5647280152466283,
+residual,airborne residual,0.1 deg,2398,2.2961584659770065,
+residual,airborne minus terrestrial,0.1 deg,2398,2.0795782171039456,
+residual,"correlation(terrestrial, airborne)",0.1 deg,2398,,0.47261354644017106
+residual,"terrestrial residual, upward continued",0.25 deg,409,1.2592304668642325,
+residual,airborne residual,0.25 deg,409,1.3416260333645584,
+residual,airborne minus terrestrial,0.25 deg,409,1.4505577166185524,
+residual,"correlation(terrestrial, airborne)",0.25 deg,409,,0.3792742010726367
+residual,"terrestrial residual, upward continued",0.5 deg,109,1.1214354176032484,
+residual,airborne residual,0.5 deg,109,0.8246022974262477,
+residual,airborne minus terrestrial,0.5 deg,109,1.2018248995529361,
+residual,"correlation(terrestrial, airborne)",0.5 deg,109,,0.26667182343006607
+residual,"terrestrial residual, upward continued",1.0 deg,31,0.960468365092578,
+residual,airborne residual,1.0 deg,31,0.49248809026407325,
+residual,airborne minus terrestrial,1.0 deg,31,1.0899371961604774,
+residual,"correlation(terrestrial, airborne)",1.0 deg,31,,-0.02422638518923572

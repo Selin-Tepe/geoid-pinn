@@ -223,6 +223,11 @@ STAGES["FINAL_GPS_SENS"] = [(f"FINALgpssens_pinn_sz{sz}_s{s}", _fe("pinn", 0, s,
                             for sz in ("0.015", "0.06") for s in range(3)]
 
 
+# FINAL_SENS_E10: sensitivity only (does not replace any reported number): FINAL_E settings (spatial block hold-out + early stopping, the same
+# selection rule for PINN and DDN) with 10 seeds, because the all-data DDN is trained well past its best validation step.
+STAGES["FINAL_SENS_E10"] = [(f"SENS_E10_{m}_s{s}", _fe(m, 0, s)) for s in range(10) for m in ("pinn", "ddn")]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--stage", required=True, choices=sorted(STAGES))
