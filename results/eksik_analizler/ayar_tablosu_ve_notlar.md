@@ -22,7 +22,7 @@ Kaynak: `outputs/rerun/runs/*/config.json` (FINAL_EA), `scripts/tune_sweep.py`, 
 Fourier ölçeği: kullanılmadı (arch A). Aktivasyon: tanh. Gelecek/negatif aşamalar (FINAL_EA1080: arch C, σ = 4, w_d = 10, w_T = 0,01, w_L = 10) ayrı.
 
 ## A5 Kod ve dal
-- Son kod `claude/project-thread-yk7s2c` dalında; bu dal (`claude/project-thread-o52z22`) onun üzerine kuruldu ve eksik analiz betiklerini ekler. `main` 6 Aralık'ta kaldı: PR ile birleştirilmesi gerekir (`final` etiketi birleştirmeden sonra elle).
+- Son kod `main` dalında.
 - `scripts/diagnose_pinn.py`, `scripts/hybrid.py`, `scripts/uncertainty.py`, `scripts/calibrate_uncertainty.py` bu dalda mevcut (doğrulandı: dosya listesi).
 
 ## A6 Eski/çelişen dosyalar (tezde sayı olarak kullanılmamalı)

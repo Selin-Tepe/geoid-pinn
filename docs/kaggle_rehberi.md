@@ -21,7 +21,7 @@ GSVS17_FieldData.xlsx
 ```
 F–K aşamalarında zaten böyle bir dataset yüklediysen, içinde `e6c4` ve `GSVS17_FieldData.xlsx` varsa onu kullan; yoksa yenisini oluştur.
 
-**Adım 2: Notebook.** Kaggle → New Notebook → File → Import Notebook → `kaggle/final_matrix.ipynb` (depodan indir: <https://github.com/Selin-Tepe/bitirme/blob/claude/project-thread-yk7s2c/kaggle/final_matrix.ipynb>). Sağ panelde:
+**Adım 2: Notebook.** Kaggle → New Notebook → File → Import Notebook → `kaggle/final_matrix.ipynb` (depodan indir: <https://github.com/Selin-Tepe/bitirme/blob/main/kaggle/final_matrix.ipynb>). Sağ panelde:
 - **Add Input** → `pinn-geoid-data`
 - **Session options → Accelerator: GPU (T4 ×2 veya P100)**
 - **Internet: On** (git clone ve pip için; telefon doğrulaması gerekir)
