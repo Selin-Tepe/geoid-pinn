@@ -126,7 +126,7 @@ def main():
         tide_system = field.tide_system
 
         def zeta(self, lat, lon, h):
-            return field.eval(lat, lon, h)[0] / C.normal_gravity_at_height(lat, h) + zeta_extra(lat, lon, h) + rtm_zeta(lat, lon, h)
+            return field.zeta(lat, lon, h) + zeta_extra(lat, lon, h) + rtm_zeta(lat, lon, h)
     Pred.name = name
     gsvs = read_gsvs17(ROOT / "data" / "raw" / "GSVS17_FieldData.xlsx")
     r = evaluate(Pred(), gsvs, "GSVS17", "zeta")

@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src")); sys.path.insert(0, str(ROOT / "scripts"))
 from pinngeoid import conventions as C, rbf                                          # noqa: E402
 from pinngeoid.io.gsvs import read_gsvs17                                            # noqa: E402
-from pinngeoid.pipeline import load_region, load_yaml, pick_device, load_train_region   # noqa: E402
+from pinngeoid.pipeline import load_observations, load_region, load_train_region, load_yaml, pick_device   # noqa: E402
 from pinngeoid.residuals import RefbField                                            # noqa: E402
 from pinngeoid.splits import cell_average, spatial_block_split                       # noqa: E402
 import rbf_solve as S                                                                # noqa: E402
@@ -68,8 +68,7 @@ def main():
     from pinngeoid.predictors import NetPredictor
     from pinngeoid.train import build_model, train
 
-    obs = pd.read_parquet(PROC / "observations.parquet")
-    obs = obs[~obs["outlier"]].reset_index(drop=True)
+    obs = load_observations(PROC)
     rc = load_region("colorado")
     tr, va = spatial_block_split(obs, 0.5, rc["split"]["val_frac"], rc["split"]["seed"])
     tr, va = cell_average(tr, 0.05), cell_average(va, 0.05)

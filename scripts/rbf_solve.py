@@ -20,6 +20,7 @@ from scipy.linalg import cho_factor, cho_solve
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from pinngeoid import conventions as C, rbf                      # noqa: E402
+from pinngeoid.pipeline import load_observations                  # noqa: E402
 from pinngeoid.splits import block_ids, cell_average              # noqa: E402
 
 N_GEOID = -18.0
@@ -27,8 +28,7 @@ N_FOLDS = 5
 
 
 def load_obs(processed, cell_deg):
-    obs = pd.read_parquet(Path(processed) / "observations.parquet")
-    obs = obs[~obs["outlier"]].reset_index(drop=True)
+    obs = load_observations(processed)
     return cell_average(obs, cell_deg)
 
 

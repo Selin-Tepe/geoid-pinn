@@ -116,7 +116,7 @@ def main():
         ngs = cfg["comparison_models"]["NGS_SHAWG"]
         sep = GridPredictor.from_file(RAW / Path(ngs["G"]).name, "G", "g").geoid(bl, bo, bh) - GridPredictor.from_file(RAW / Path(ngs["Q"]).name, "Q", "q").zeta(bl, bo, bh)
         rtm = RtmModel.from_dem(RAW / "Colorado_dem.grd", RtmConfig(rho=2400, ref_window_arcmin=7.5))
-        zb = field.eval(bl, bo, bh)[0] / C.normal_gravity_at_height(bl, bh) + rtm.zeta(bl, bo, rtm.station_height(bl, bo, gb.H_navd88.to_numpy()), height="orthometric")
+        zb = field.zeta(bl, bo, bh) + rtm.zeta(bl, bo, rtm.station_height(bl, bo, gb.H_navd88.to_numpy()), height="orthometric")
         r = gb.N_obs.to_numpy() - sep - zb
         ok = np.isfinite(r)
         ok &= np.abs(r - np.median(r[ok])) < 5 * 1.4826 * np.median(np.abs(r[ok] - np.median(r[ok])))   # gross marks, from the marks only

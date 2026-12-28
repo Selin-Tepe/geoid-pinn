@@ -11,7 +11,6 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
-from pinngeoid import conventions as C                                    # noqa: E402
 from pinngeoid.evaluate import append_results, evaluate                   # noqa: E402
 from pinngeoid.io.gsvs import read_gsvs17                                 # noqa: E402
 from pinngeoid.pipeline import load_region                                # noqa: E402
@@ -25,7 +24,7 @@ class RefbOnly:
 
     def zeta(self, lat, lon, h):
         lat, lon, h = (np.atleast_1d(np.asarray(v, float)) for v in (lat, lon, h))
-        z = self.field.eval(lat, lon, h)[0] / C.normal_gravity_at_height(lat, h)
+        z = self.field.zeta(lat, lon, h)
         return z if self.rtm is None else z + self.rtm(lat, lon, h)
 
 

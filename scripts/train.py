@@ -213,9 +213,8 @@ def main():
                             rtm_zeta=TabulatedZeta(rz["lat"], rz["lon"], rz["zeta_rtm"]))
         m = evaluate(pred, gsvs, "GSVS17", "zeta")        # the one and only look at GSVS17
         m["slope_rms_mm_per_km"] = str(m["slope_rms_mm_per_km"])
-        from pinngeoid import conventions as C             # per-station scores (no new GSVS17 pass): calibration, error maps, leave-out split
         la_, lo_g, h_, ze_ = (gsvs[k].to_numpy(float) for k in ("lat", "lon", "h_ell", "zeta_obs"))
-        base = field.eval(la_, lo_g, h_)[0] / C.normal_gravity_at_height(la_, h_) + rz["zeta_rtm"].to_numpy()
+        base = field.zeta(la_, lo_g, h_) + rz["zeta_rtm"].to_numpy()
         mod = np.asarray(pred.zeta(la_, lo_g, h_), float)
         if a.exclude_lon:                                   # same predictor, same single GSVS17 pass: just split the stations
             lo_, hi_ = a.exclude_lon

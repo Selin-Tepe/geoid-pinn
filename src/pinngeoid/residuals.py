@@ -48,6 +48,10 @@ class RefbField:
         pts = np.column_stack([np.asarray(h, float), np.asarray(lat, float), lon])
         return self._T(pts), self._dT(pts)
 
+    def zeta(self, lat, lon, h):
+        """Height anomaly T / gamma(h) of the reference field alone [m]."""
+        return self.eval(lat, lon, h)[0] / C.normal_gravity_at_height(lat, h)
+
 
 def _gamma_h(lat, h):
     return C.normal_gravity_at_height(lat, h)

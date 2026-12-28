@@ -62,6 +62,13 @@ def region_geometry(rcfg):
     return dict(centre=(mn + mx) / 2, span=(mx - mn) / 2 + pad)
 
 
+def load_observations(processed):
+    """<processed>/observations.parquet without the flagged outliers."""
+    import pandas as pd
+    obs = pd.read_parquet(Path(processed) / "observations.parquet")
+    return obs[~obs["outlier"]].reset_index(drop=True)
+
+
 def load_train_region(rc, processed):
     """Region dict for training / prediction: ECEF normalisation box, lat/lon limits, terrain ceiling and DEM
     (needs processed/dem_ceiling.npz from scripts/prepare.py)."""

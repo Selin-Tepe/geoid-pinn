@@ -18,7 +18,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from pinngeoid import conventions as C                                              # noqa: E402
-from pinngeoid.pipeline import load_region, load_yaml, pick_device, load_train_region  # noqa: E402
+from pinngeoid.pipeline import load_observations, load_region, load_train_region, load_yaml, pick_device  # noqa: E402
 from pinngeoid.residuals import RefbField                                           # noqa: E402
 from pinngeoid.rtm import RtmConfig, RtmModel                                       # noqa: E402
 from pinngeoid.splits import cell_average, spatial_block_split                      # noqa: E402
@@ -98,8 +98,7 @@ def main():
     grid = pseudo_grid()
     print(f"pseudo grid: {len(grid)} points, error of doing nothing {100 * grid.target.std():.2f} cm")
     rc = load_region("colorado")
-    obs = pd.read_parquet(PROC / "observations.parquet")
-    obs = obs[~obs["outlier"]].reset_index(drop=True)
+    obs = load_observations(PROC)
     tr, va = spatial_block_split(obs, 0.5, rc["split"]["val_frac"], rc["split"]["seed"])
     tr, va = cell_average(tr, 0.05), cell_average(va, 0.05)
     region = load_train_region(rc, PROC)
@@ -114,7 +113,7 @@ def main():
         pred = NetPredictor(build_model(res, region, device), region["centre"], field, name=name, device=device,
                             rtm_zeta=lambda la, lo, h: np.zeros_like(la))
         t_net = pred.zeta(grid.lat.to_numpy(), grid.lon.to_numpy(), grid.h.to_numpy()) \
-            - field.eval(grid.lat, grid.lon, grid.h)[0] / C.normal_gravity_at_height(grid.lat.to_numpy(), grid.h.to_numpy())
+            - field.zeta(grid.lat.to_numpy(), grid.lon.to_numpy(), grid.h.to_numpy())
         err = 100 * np.std(t_net - grid.target.to_numpy())
         rows.append(dict(name=name, pseudo_err_cm=err, train_misfit=res.train_misfit, val_misfit=res.val_misfit,
                          best_step=res.best_step, seconds=time.time() - t0))
