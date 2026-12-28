@@ -43,7 +43,7 @@ def main():
     obs = s["zeta_obs"].to_numpy()
     err = {c: s[c].to_numpy() - obs for c in s.columns if c not in ("lat", "lon", "zeta_obs")}
     print("\n50 km block bootstrap, 95 % interval of the STD difference (cm):")
-    pairs = [("GL_exact_n0_seed0", "base2190"), ("L_exact_n0_seed0", "GL_exact_n0_seed0"), ("G_exact_n0_seed0", "GL_exact_n0_seed0")]
+    pairs = [("GL_exact_n0_seed0", "base2190"), ("L_exact_n0_seed0", "GL_exact_n0_seed0"), ("G_exact_n0_seed0", "GL_exact_n0_seed0"), ("L_exact_n0_seed0", "base2190")]
     pairs += [(f"GL_net_n0_seed{k}", "base2190") for k in (0, 1, 2)]
     for a, b in pairs:
         lo, hi = block_bootstrap(err[a], err[b], dist)

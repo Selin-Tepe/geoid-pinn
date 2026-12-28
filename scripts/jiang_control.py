@@ -25,7 +25,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 from pinngeoid import conventions as C, rbf                                      # noqa: E402
-from pinngeoid.io.gravity import read_terrestrial                                # noqa: E402
 from pinngeoid.io.gsvs import read_gsvs17                                        # noqa: E402
 from pinngeoid.models.mlp import PotentialNet                                    # noqa: E402
 from pinngeoid.pipeline import load_observations, load_region, load_train_region  # noqa: E402
@@ -45,23 +44,16 @@ NET_SIGMA, NET_LR, NET_STEPS, BATCH = 16.0, 1e-3, 3000, 4096      # frozen from 
 
 
 def observations():
-    """Non-outlier gravity points of the degree-1080 set with the survey group of every terrestrial point."""
-    o = load_observations(PROC)
-    t = read_terrestrial(ROOT / "data" / "raw" / "Colorado_gravity_data.dat")
-    o["survey"] = -1
-    o.loc[:len(t) - 1, "survey"] = t["survey"].to_numpy()
-    return o[~o["outlier"]].copy()
+    """Non-outlier gravity points of the degree-1080 set. `grp` (survey offset group) comes from prepare.py, which assigns it
+    before the outliers are dropped; matching the raw file by row number afterwards would shift the survey numbers."""
+    return load_observations(PROC)
 
 
 def cell_means(o):
-    """0.05 degree cell means (terrestrial cells per survey); surveys with >= 300 points get their own offset."""
-    cnt = o[o["kind"] == "terrestrial"]["survey"].value_counts()
-    big = list(cnt[cnt >= 300].index)
-    o = o.assign(grp=o["survey"].map({s: i for i, s in enumerate(big)}).fillna(-1).astype(int))
-    o.loc[o["kind"] == "airborne", "grp"] = -2
+    """0.05 degree cell means (terrestrial cells per survey group); surveys with >= 300 points get their own offset."""
     o = o.assign(ci=np.floor(o["lat"] / 0.05).astype(int), cj=np.floor(o["lon"] / 0.05).astype(int))
     d = o.groupby(["kind", "grp", "ci", "cj"], sort=False)[["lat", "lon", "h_ell", "res"]].mean().reset_index()
-    return d, len(big)
+    return d, int(o["grp"].max()) + 1
 
 
 def labels(d, full, low):
@@ -297,8 +289,8 @@ def score(a):
         row = dict(model=name, **kw, gsvs17_std_cm=std_cm(pred - obs), vs_band_truth_cm=std_cm(pred - base - band))
         rows.append(row)
         preds[name + "".join(f"_{k}{v}" for k, v in kw.items())] = pred
-        pd.DataFrame(rows).to_csv(OUT / "gsvs17.csv", index=False)
-        preds.to_csv(OUT / "gsvs17_stations.csv", index=False)
+        pd.DataFrame(rows).to_csv(OUT / f"gsvs17{a.tag}.csv", index=False)
+        preds.to_csv(OUT / f"gsvs17_stations{a.tag}.csv", index=False)
         print(" ".join(f"{k}={v:.3f}" if isinstance(v, float) else f"{k}={v}" for k, v in row.items()), flush=True)
 
     def predict(D, u):
@@ -312,7 +304,7 @@ def score(a):
     o = observations()
     d, G = cell_means(o)
     T = labels(d, full, low)
-    for cfg in ("G", "L", "GL"):
+    for cfg in a.full:
         s = sel["full"][cfg]
         D = Data(d, T, 0 if cfg == "L" else G, s["depth"])
         u = solve(*D.normals(np.arange(len(d))), cfg, s["alpha"], s["lam"])[:len(D.src)]
@@ -320,7 +312,7 @@ def score(a):
         for seed in NET_SEEDS if cfg != "G" else ():
             one(f"{cfg}_net", predict(D, net_strengths(D, s, cfg, region, seed)), n=0, seed=seed)
         del D
-    for n in NS:
+    for n in () if a.skip_sparse else NS:
         for seed in SEEDS:
             d = sample_points(o, n, seed)
             T = labels(d, full, low)
@@ -337,6 +329,10 @@ def score(a):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("stage", choices=["select", "score"])
+    ap.add_argument("--full", nargs="*", default=["G", "L", "GL"], help="score: full-data configurations to run")
+    ap.add_argument("--skip-sparse", action="store_true", help="score: leave out the sparse samples")
+    ap.add_argument("--tag", default="", help="score: suffix of the output files (to run parts side by side)")
+    ap.add_argument("--threads", type=int, default=4)
     a = ap.parse_args()
-    torch.set_num_threads(4)
+    torch.set_num_threads(a.threads)
     {"select": select, "score": score}[a.stage](a)
