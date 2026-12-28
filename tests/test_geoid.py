@@ -24,6 +24,6 @@ def test_geoid_isg_roundtrip(tmp_path):
                         "nrows          = 2\nncols          = 3\nnodata         = -9999.0\nmodel year     : 2019\n"
                         "creation date  =  01/01/2019\nend_of_head ====\n" + "0 0 0\n0 0 0\n", encoding="latin-1")
     values = np.array([[-20.0, -19.0, -18.0], [-17.0, -16.0, -15.0]])          # south row first
-    G.write_geoid_isg(tmp_path / "n.isg", template, values, "PINN_N", "28/12/2026")
+    G.write_geoid_isg(tmp_path / "n.isg", template, values, "PINN_N", "28/12/2026", note="a free text note")
     back = read_isg(tmp_path / "n.isg")
     assert np.allclose(back.values, values) and back.header["model name"] == "PINN_N" and back.header["data type"] == "geoid"

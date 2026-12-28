@@ -6,12 +6,17 @@ The network learns the disturbing potential T; Bruns' formula gives zeta, and th
 
 At a GSVS17 station dg_B comes from the gravity measured at the station; on a grid it comes from the terrestrial gravity data
 and H from the terrain model at the node. GSVS17 is never needed to build the grid.
+
+Level: the values include the zero-degree term from the difference in GM but not -(W0 - U0) / gamma, so they refer to
+W0 = U0 of GRS80. Adding IHRS_OFFSET_M refers them to the IHRS value W0 = 62 636 853.4 m^2/s^2.
 """
 import numpy as np
 from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator, RegularGridInterpolator
 
 from . import conventions as C
 from .io.gsvs import BOUGUER_MGAL_PER_M
+
+IHRS_OFFSET_M = 0.760
 
 
 def bouguer_anomaly(lat, H, g_mgal):
@@ -49,8 +54,11 @@ def interp(grid_lat, grid_lon, values, lat, lon):
     return f(np.c_[lat, lon])
 
 
-def write_geoid_isg(path, template, values, name: str, created: str):
-    """Write `values` (south-to-north rows) as an ISG geoid grid with the node layout of the ISG file `template`."""
+def write_geoid_isg(path, template, values, name: str, created: str, note: str = ""):
+    """Write `values` (south-to-north rows) as an ISG geoid grid with the node layout of the ISG file `template`.
+
+    `note` is written as free text before the header.
+    """
     text = open(template, encoding="latin-1").read()
     head = text[text.index("begin_of_head"):text.index("end_of_head")]
     fields = {"model name": name, "model year": created[-4:], "creation date": created}
@@ -62,4 +70,4 @@ def write_geoid_isg(path, template, values, name: str, created: str):
         lines.append(line)
     rows = "\n".join(" ".join(f"{v:10.4f}" for v in row) for row in np.asarray(values)[::-1])
     with open(path, "w", encoding="latin-1") as f:
-        f.write("\n".join(lines) + "\nend_of_head ==================================================\n" + rows + "\n")
+        f.write((note.rstrip() + "\n\n" if note else "") + "\n".join(lines) + "\nend_of_head ==================================================\n" + rows + "\n")

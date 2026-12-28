@@ -1,3 +1,5 @@
+Geoid heights refer to W0 = U0 of GRS80. Add +0.760 m for the IHRS value W0 = 62636853.4 m2/s2.
+
 begin_of_head ================================================
 model name     : PINN_N_FINAL_EA_s0
 model year     : 2026

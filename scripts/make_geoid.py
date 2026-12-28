@@ -7,7 +7,8 @@ Needs the downloaded raw data, the height-anomaly grid written by make_grid.py, 
 written by sens_gpsbm.py. Nothing is trained. Writes to results/geoid/:
 
     PINN_N_1arcmin.isg, N_grid.npz   geoid grid (PINN seed 0; N_base is the grid without the network)
-    gsvs17_N.csv                     GSVS17 STD of N: converted at the station, on 1' grids, and with the gridded anomaly
+    gsvs17_N.csv                     GSVS17 STD of N: converted at the station, from the geoid grids (ITU 2', others 1'), with
+                                     the gridded anomaly, and with the Remmer-corrected control heights
     dalga_boyu_N.csv                 error variance along the line by wavelength band
     izgara_farklari_N.csv            PINN grid minus the published geoid grids
     gpsbm_N.csv                      the historical GPS/levelling marks
@@ -55,13 +56,15 @@ dg = G.bouguer_anomaly(t.lat, t.h_ortho, t.g_mgal)
 D = G.bouguer_grid(t.lat.to_numpy(float), np.mod(t.lon.to_numpy(float), 360), dg, glat, glon)
 dem, lat0, lon0, d = read_dem_grd(raw / "Colorado_dem.grd")
 LA, LO = np.meshgrid(glat, glon, indexing="ij")
-H = RegularGridInterpolator((lat0 + d * np.arange(dem.shape[0]), lon0 + d * np.arange(dem.shape[1])), dem.astype(float),
-                            bounds_error=False, fill_value=None)(np.c_[LA.ravel(), LO.ravel()]).reshape(LA.shape)
+fdem = RegularGridInterpolator((lat0 + d * np.arange(dem.shape[0]), lon0 + d * np.arange(dem.shape[1])), dem.astype(float),
+                               bounds_error=False, fill_value=None)
+H = fdem(np.c_[LA.ravel(), LO.ravel()]).reshape(LA.shape)
 sep = G.separation(LA, H, D)
 N, N_base = z["zeta"] + sep, z["base"] + sep
 np.savez_compressed(out / "N_grid.npz", lat=glat, lon=glon, N=N.astype(np.float32), N_base=N_base.astype(np.float32),
                     sep=sep.astype(np.float32))
-G.write_geoid_isg(out / "PINN_N_1arcmin.isg", isg("CGS", "G"), N, "PINN_N_FINAL_EA_s0", "28/12/2026")
+G.write_geoid_isg(out / "PINN_N_1arcmin.isg", isg("CGS", "G"), N, "PINN_N_FINAL_EA_s0", "28/12/2026",
+                  note=f"Geoid heights refer to W0 = U0 of GRS80. Add {G.IHRS_OFFSET_M:+.3f} m for the IHRS value W0 = 62636853.4 m2/s2.")
 print(f"N grid {N.min():.2f} .. {N.max():.2f} m")
 
 # 2) GSVS17 in geoid height. N_obs = h - H_ortho needs no conversion.
@@ -79,18 +82,32 @@ if not {"PINN", "DDN"} <= set(runs):
     raise SystemExit(f"no PINN and DDN runs tagged {a.tag} in {a.runs}")
 
 own_grid = {"Ağsız taban": G.interp(glat, glon, N_base, lat, lon), "PINN": G.interp(glat, glon, N, lat, lon)}
+# second orthometric height column of the GSVS17 file (with the Remmer refraction correction) as the control
+gr = read_gsvs17(raw / "GSVS17_FieldData.xlsx", ortho="remmer")
+sep_r, N_obs_r = gr.sep_N_minus_zeta.to_numpy(float), gr.N_obs.to_numpy(float)
+# our model on the coarser 2' nodes of the ITU grids (N - zeta formed at those nodes), for a like-for-like grid comparison
+itu = read_isg(isg("ITU LSMHA", "G"))
+IA, IO = np.meshgrid(itu.lat, itu.lon % 360, indexing="ij")
+H_2m = fdem(np.c_[IA.ravel(), IO.ravel()]).reshape(IA.shape)
+D_2m = G.bouguer_grid(t.lat.to_numpy(float), np.mod(t.lon.to_numpy(float), 360), dg, itu.lat, itu.lon % 360)
+N_2m = G.interp(glat, glon, z["zeta"], IA.ravel(), IO.ravel()).reshape(IA.shape) + G.separation(IA, H_2m, D_2m)
+pinn_2m = std_cm(G.interp(itu.lat, itu.lon % 360, N_2m, lat, lon) - N_obs)
+print(f"PINN grid on the 2' ITU nodes: {pinn_2m:.2f} cm")
 rows, errors, grid_errors = [], {}, {}
 for name, preds in (("Ağsız taban", [base]), ("PINN", runs["PINN"]), ("DDN", runs["DDN"])):
     errors[name] = [p + sep_st - N_obs for p in preds]
     s = np.array([std_cm(e) for e in errors[name]])
     rows.append(dict(cozum=name, istasyonda_cm=s.mean(), tohum_std_cm=s.std(ddof=1) if len(s) > 1 else np.nan, tohum=len(s),
-                     izgara_1dk_cm=std_cm(own_grid[name] - N_obs) if name in own_grid else np.nan,
-                     izgara_anomalisiyle_cm=np.mean([std_cm(p + sep_grid_dg - N_obs) for p in preds])))
+                     izgara_cm=std_cm(own_grid[name] - N_obs) if name in own_grid else np.nan,
+                     izgara_2dk_cm=pinn_2m if name == "PINN" else np.nan,
+                     izgara_anomalisiyle_cm=np.mean([std_cm(p + sep_grid_dg - N_obs) for p in preds]),
+                     remmer_cm=np.mean([std_cm(p + sep_r - N_obs_r) for p in preds])))
 for name in MODELS:
     vQ, vG = read_isg(isg(name, "Q")).sample(lat, lon), read_isg(isg(name, "G")).sample(lat, lon)
     grid_errors[name] = [vG - N_obs]
     rows.append(dict(cozum=name, istasyonda_cm=std_cm(vQ + sep_st - N_obs), tohum_std_cm=np.nan, tohum=0,
-                     izgara_1dk_cm=std_cm(vG - N_obs), izgara_anomalisiyle_cm=std_cm(vQ + sep_grid_dg - N_obs)))
+                     izgara_cm=std_cm(vG - N_obs), izgara_2dk_cm=np.nan,
+                     izgara_anomalisiyle_cm=std_cm(vQ + sep_grid_dg - N_obs), remmer_cm=std_cm(vQ + sep_r - N_obs_r)))
 table = pd.DataFrame(rows)
 table.to_csv(out / "gsvs17_N.csv", index=False, float_format="%.3f")
 print(table.round(2).to_string(index=False))

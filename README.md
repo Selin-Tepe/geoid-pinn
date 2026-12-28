@@ -12,7 +12,7 @@ GEO4902E tasarım projesi: Colorado 1 cm jeoit deneyi bölgesinde (35–40° K, 
 
 ## Amaç
 
-Soru şu: Laplace denklemiyle kısıtlanmış bir sinir ağı, aynı ağın fizik kısıtsız haline ve klasik jeoit modellerine
+Soru şu: Laplace denklemiyle kısıtlanmış bir sinir ağı, aynı ağın Laplace kısıtsız haline ve klasik jeoit modellerine
 göre ne kadar doğru ve karasal veri seyrekleştiğinde ne kadar dayanıklı?
 
 | Kısaltma | Anlamı |
@@ -32,29 +32,30 @@ Bütün modeller GSVS17 doğrulama hattının 222 istasyonunda jeoit yüksekliğ
 
 İki sütun iki farklı hesaplama yoludur. **İstasyonda:** modelin yükseklik anomalisine istasyonun kendi ölçülen
 gravitesi ve yüksekliğiyle bulunan N − ζ terimi eklenir (yayımlanmış modellerde Q ızgarası + aynı terim).
-**1′ jeoit ızgarası:** her modelin kendi N ızgarası istasyonlara enterpole edilir.
+**Jeoit ızgarası:** her modelin kendi N ızgarası istasyonlara enterpole edilir (İTÜ ızgaraları 2′, diğerleri 1′).
 
-| Model | İstasyonda | 1′ jeoit ızgarası |
+| Model | İstasyonda | Kendi jeoit ızgarası |
 |---|---|---|
 | CGS | 1,75 | 1,97 |
 | NGS | 2,47 | 2,72 |
 | ITU LSMHA | 2,94 | 3,31 |
 | ITU LSMSA | 3,05 | 3,52 |
 | Ağsız taban (EIGEN-6C4 + RTM) | 2,20 | 2,48 |
-| **PINN**, tüm gravite verisi, 10 seed | **2,20 ± 0,02** | 2,63 (seed 0) |
+| **PINN**, tüm gravite verisi, 10 seed | **2,20 ± 0,02** | 2,63 (seed 0; 2′ düğümlerde 3,05) |
 | DDN, tüm gravite verisi, 10 seed | 2,44 ± 0,14 | – |
 
 **Okuma:**
 
 - **Ağ, ağsız tabandan ayrışmıyor.** PINN'in tabana göre kazancı yok (2,20'ye karşı 2,20). Blok-bootstrap ile
   PINN − taban farkı 0,00 cm (50 km blok, %95 güven aralığı −0,12 ile +0,10).
-- PINN, DDN'den tutarlı biçimde iyi: GPU koşularında 10 seed'in 10'unda (ortalama fark 0,24 cm, p = 0,001), CPU
-  tekrarında 10'da 9. Fark, GSVS17'nin kendi doğruluğuna (yaklaşık 1,2 cm) göre küçüktür.
+- PINN, DDN'den tutarlı biçimde iyi: GPU koşularında 10 seed'in 10'unda (ortalama fark 0,24 cm, p < 0,001), CPU
+  tekrarında 10'da 9. Fark, GSVS17'nin kendi doğruluğuna (1,2–1,5 cm) göre küçüktür.
 - PINN'in tabana eklediği düzeltme küçüktür (istasyonlarda STD yaklaşık 0,35 cm) ve taban artığını azaltmaz.
 - En büyük iyileşme ağdan değil referans modelden geldi: ağsız taban xGEOID17RefB ile 2,93, EIGEN-6C4 ile 2,33 cm;
   RTM düzeltmesi bunu 2,20 cm'ye indirdi.
 - Izgara değerleri istasyon değerlerinden kötüdür: düğümdeki arazi modeli yüksekliği istasyon yüksekliğinden
-  farklıdır ve N − ζ terimi 100 m yükseklik farkında yaklaşık 2 cm değişir.
+  farklıdır ve N − ζ terimi 100 m yükseklik farkında yaklaşık 2,5–3 cm değişir.
+  İTÜ ızgaraları daha seyrek olduğundan ızgara karşılaştırması bizim lehimizedir: aynı 2′ düğümlerde PINN 3,05 cm.
 - DDN'in tek tek seed sonuçları donanıma duyarlıdır (seed 0: GPU'da 2,49, CPU'da 2,68); PINN'inki değil.
 
 PINN ızgarasının yayımlanmış jeoit ızgaralarından farkının STD'si (ortalama çıkarılmış, ortak alan): CGS 4,44, NGS 3,53,
@@ -82,7 +83,8 @@ zaten tabanın üstüne az şey ekliyor.
 - **T ön bilgisi:** PINN, Laplace teriminin yanında bozucu potansiyele zayıf bir ön bilgi (w_T = 1) kullanır. Kaldırılırsa
   1000 noktada 2,27 yerine **8,02 cm** çıkar.
 - **DDN için başka düzenlileştiriciler** (1000 nokta, 3 seed): ağırlık azaltma 1 → 3,15; 10 → 3,47; küçük ağ → 3,17
-  (düz DDN 3,33, PINN 2,27). Dropout ve gradyan cezası denenmedi.
+  (düz DDN 3,33, PINN 2,27). Gradyan cezası ise farkın büyük kısmını kapatır: 5 seed'de cezalı DDN 2,55, cezasız 3,18 cm
+  ([Sınırlılıklar](#sınırlılıklar)). Dropout denenmedi.
 - **Blok dışarıda bırakma:** bir boylam bandındaki bütün gravite verisi çıkarılınca, bant içindeki istasyonlarda PINN
   tabana yakın kalır (1,55 / 2,17 / 2,06; taban 1,59 / 2,10 / 1,97), DDN daha çok bozulur (2,15 / 2,34 / 1,96).
 
@@ -93,7 +95,7 @@ zaten tabanın üstüne az şey ekliyor.
 | GPS/nivelman satırlarını eğitime eklemek (PINN / DDN) | 2,76 / 3,15: tabandan kötü |
 | Sentetik etiketle yoğunlaştırma (referans 1080 derece, PINN / DDN) | 4,6–5,0 / 8,0–9,3 |
 | Havadan veriden nokta kütle düzeltmesi | 2,50 |
-| Harmonik (nokta kütle) çözüm, EIGEN-6C4 2190 (RTM düzeltmesinden önce; o günkü taban 2,33) | 2,55 |
+| Harmonik (nokta kütle) çözüm, EIGEN-6C4 2190 (güncel arazi terimiyle; taban 2,20) | 2,42 |
 | CGS benzeri klasik zincir (düzlemsel Stokes) | 2,18: tabandan belirgin farkı yok |
 | Gravite artığı üstünde SVR / GBM / GPR | 2,71 / 2,12 / 3,57 |
 | GPS/nivelman artığı üstünde SVR / GBM / GPR | 3,20 / 1,97 / 4,11 |
@@ -121,6 +123,10 @@ Kaldır–hesapla–geri ekle (remove–compute–restore):
 4. **Jeoit yüksekliği.** N = ζ + (Δg_B / γ) · H. Δg_B basit Bouguer anomalisi (ρ = 2670 kg/m³), H yüksekliktir.
    İstasyonda ölçülen gravite ve nivelman yüksekliği, ızgarada karasal gravite verisi (2′ hücre medyanı, doğrusal
    enterpolasyon) ve arazi modeli kullanılır (`src/pinngeoid/geoid.py`). Arazi düzeltmesi içermeyen bir yaklaşımdır.
+
+**Düzey:** N değerleri GRS80'in W₀ = U₀ düzeyine göredir (GM farkından gelen sıfırıncı derece terimi dahil,
+−(W₀ − U₀)/γ değil). IHRS değeri W₀ = 62 636 853,4 m²/s² için **+0,760 m** eklenir. STD'ler ortalama çıkarılarak
+hesaplandığından etkilenmez.
 
 **Ağ** (`src/pinngeoid/models/mlp.py`): 4 gizli katman × 128, tanh. Girdi ECEF koordinatları (sabit normalleştirme)
 ve sayısal yükseklik modelinden iki arazi kanalı. Başlangıçta T = 0 olacak şekilde, donmuş başlangıç kopyası çıkarılır.
@@ -297,7 +303,7 @@ python scripts/analyze_stations.py        # kayıtlı koşulardan düzeltme, boo
 
 ### GSVS17'nin etkilediği kararlar
 
-GSVS17 saf bir test kümesi **değildir**. Yaklaşık 210 koşu GSVS17'de skorlandı ve üç karar ondan etkilenmiştir:
+GSVS17 saf bir test kümesi **değildir**. Yaklaşık 300 koşu GSVS17'de skorlandı ve üç karar ondan etkilenmiştir:
 
 1. **Referans model.** xGEOID17RefB'den EIGEN-6C4'e geçiş, GSVS17 artık haritasının incelenmesiyle başladı. Ana
    iyileşme bu karardan geldi.
@@ -310,6 +316,8 @@ Bu yüzden GSVS17 değerleri, hiç görülmemiş kontrol noktalarındaki doğrul
 ## Sınırlılıklar
 
 - Ağ, ağsız tabandan ayrışmıyor; CGS'ye ulaşılmadı (1′ jeoit ızgaralarında 1,97'ye karşı 2,63 cm).
+- Kontrol yükseklikleri nivelman düzeltmesine duyarlıdır: GSVS17 dosyasındaki ikinci (Remmer kırılma düzeltmeli)
+  ortometrik yükseklik sütunuyla istasyonda PINN 2,36, ağsız taban 2,48, DDN 2,55, CGS 2,28 cm (CGS'de 1,75 yerine).
 - GSVS17 tek bir hattır (yaklaşık 37,2–37,7° K). Taban artığı yaklaşık 73 km boyunca ilişkili olduğundan 222 istasyon
   yaklaşık 11 bağımsız örneğe karşılık gelir. Sonuçlar bölgenin tamamına genellenemez.
 - Tek bölge denendi.
