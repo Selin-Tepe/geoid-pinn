@@ -205,6 +205,11 @@ def train(obs_train, obs_val, region, cfg=None, device="cpu", log=None):
                 colloc = draw_colloc()
             loss_T = ((model(colloc).reshape(-1) / c["alpha_T"]) ** 2).mean()
             loss = loss + lam["w_T"] * loss_T
+        if c.get("w_gp", 0) > 0:                             # optional gradient penalty (smoothness), off unless asked for
+            if colloc is None or step % c["resample_every"] == 1:
+                colloc = draw_colloc()
+            _, gT, _ = potential_derivatives(model, colloc, laplacian=False)
+            loss = loss + c["w_gp"] * ((gT / c.get("alpha_gp", 5e-5)) ** 2).sum(1).mean()     # alpha_gp = 5 mGal
         if c.get("adaptive", 0) and (use_phys or c["w_T"] > 0) and step % c.get("adapt_every", 100) == 1:
             # gradient-norm balancing (Wang et al. 2021): physics / prior weights follow max|grad data| / mean|grad term|
             params = [p_ for p_ in model.parameters() if p_.requires_grad]

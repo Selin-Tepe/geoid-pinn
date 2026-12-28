@@ -27,7 +27,7 @@ _CFG_FLAGS = (("steps", "steps"), ("lr", "lr"), ("w_d", "w_d"), ("w_t", "w_T"), 
               ("sigma_out", "output_scale"), ("fourier_features", "fourier_features"),
               ("weight_decay", "weight_decay"), ("hidden", "hidden"), ("layers", "layers"), ("val_every", "val_every"),
               ("min_steps", "min_steps"), ("patience", "patience"), ("adaptive", "adaptive"), ("adapt_scale", "adapt_scale"),
-              ("lbfgs_iters", "lbfgs_iters"), ("local_feat", "local_feat"), ("fit_bias", "fit_bias"))
+              ("lbfgs_iters", "lbfgs_iters"), ("local_feat", "local_feat"), ("fit_bias", "fit_bias"), ("w_gp", "w_gp"))
 
 
 def build_cfg(a, rc, device, cfg):
@@ -60,6 +60,8 @@ def run_name(a, cfg, rc):
         parts.append(f"b{rc['split']['block_deg']:g}")
     if a.w_d is not None:
         parts.append(f"wd{cfg['w_d']:g}")
+    if a.w_gp:
+        parts.append(f"gp{a.w_gp:g}")
     if a.sigma_out is not None:
         parts.append(f"so{a.sigma_out:g}")
     if a.fourier_features:
@@ -112,6 +114,7 @@ def main():
     ap.add_argument("--fit-bias", type=int, default=None, help="1 = fit a constant offset of the terrestrial anomalies, 2 = one offset per large gravity survey (needs the grp column: scripts/add_survey_groups.py)")
     ap.add_argument("--adaptive", type=int, default=None, help="1 = gradient-norm balancing of the Laplace / T-prior weights")
     ap.add_argument("--adapt-scale", type=float, default=None)
+    ap.add_argument("--w-gp", type=float, default=None, help="weight of a gradient penalty mean(|grad T| / 5 mGal)^2 at the collocation points (default: off)")
     ap.add_argument("--lbfgs-iters", type=int, default=None, help="L-BFGS refinement iterations after Adam (kept only if validation improves)")
     ap.add_argument("--all-data", action="store_true",
                     help="refit on ALL gravity data with the settings already chosen on the hold-out: no hold-out, no early stopping (use with --val-every = --steps)")

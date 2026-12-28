@@ -1,0 +1,6 @@
+w_gp,val_misfit,chosen
+0.0,1.3173,False
+0.01,1.3182,False
+0.1,1.316,True
+1.0,1.3195,False
+10.0,1.3333,False

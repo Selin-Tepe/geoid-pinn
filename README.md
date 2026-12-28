@@ -302,4 +302,7 @@ Bu yüzden GSVS17 değerleri, hiç görülmemiş kontrol noktalarındaki doğrul
 - Hataların ve model farklarının dalga boyu dağılımı `outputs/duyarlilik/psd_*.csv` içindedir.
 - Belirsizlik haritası (`uncertainty.py`, medyan 3,5 cm) kalibre edilmiş bir güven aralığı değildir; büyük kısmı referans
   modelin küresel formal hatasından gelir.
-- DDN için dropout ve gradyan cezası, CNN hibrit mimari ve değiştirilmiş çekirdekli Helmert yoğunlaştırması denenmedi.
+- Seyrek veride (n = 1000) basit bir gradyan cezası DDN'in STD'sini 3,18'den 2,55 cm'ye indirir (PINN 2,27 cm,
+  `scripts/sens_gp.py`). Yani PINN'in seyrek verideki üstünlüğünün büyük kısmı bir düzgünlük cezasıyla da elde
+  edilebiliyor. Ceza ağırlığını gravite doğrulaması neredeyse ayıramıyor.
+- DDN için dropout, CNN hibrit mimari ve değiştirilmiş çekirdekli Helmert yoğunlaştırması denenmedi.
