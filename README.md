@@ -161,15 +161,19 @@ Nihai referans model EIGEN-6C4 ayrıca [ICGEM](https://icgem.gfz-potsdam.de/)'de
 | Ayar ve tanı | `tune_pseudo.py`, `tune_rbf.py`, `diagnose_pinn.py`, `diagnose_residuals.py`, `longwave_diag.py`, `check_rtm.py`, `ensemble_val.py`, `gpsbm_check.py` |
 | Ek deneyler | `make_synth_labels.py`, `make_gpsbm_obs.py`, `uncertainty.py`, `calibrate_uncertainty.py`, `rescore_restore.py` |
 | Analiz ve şekil | `summarize_matrix.py`, `summarize_a4.py`, `analyze_stations.py`, `make_grid.py`, `make_figures.py`, `make_thesis_figs.py`, `make_model_figs.py`, `make_fig2.py`, `make_fig7.py` |
+| Duyarlılık | `sens_gpsbm.py`, `sens_ml_gpsbm.py`, `sens_vertical.py`, `sens_normal_height.py`, `sens_psd.py`, `sens_eigen_overlap.py` (çıktılar `outputs/duyarlilik/`) |
 
 Her betiğin başındaki açıklama ne yaptığını ve nasıl çalıştırıldığını anlatır.
+
+Koşu dosyalarındaki (`metrics.json`) git kimlikleri deponun taşınmadan önceki kimlikleridir; bu depodaki
+karşılıkları [outputs/commit_map.tsv](outputs/commit_map.tsv) dosyasındadır.
 
 ## Kurulum
 
 Python 3.10 veya üstü. Bütün komutlar depo kökünden çalıştırılır.
 
 ```bash
-git clone https://github.com/Selin-Tepe/bitirme && cd bitirme
+git clone https://github.com/Selin-Tepe/geoid-pinn && cd geoid-pinn
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 pip install torch                                       # CPU / CUDA seçimi: https://pytorch.org/get-started/locally/
