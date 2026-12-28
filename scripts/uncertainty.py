@@ -1,11 +1,12 @@
-"""Pointwise uncertainty map of the final PINN quasigeoid (EIGEN-6C4 + RTM + network). GSVS17 is never read.
+"""Pointwise uncertainty map of the final PINN model (EIGEN-6C4 + RTM + network). GSVS17 is never read.
 
 Components (assumed independent, added in quadrature):
   net  : delete-a-block jackknife of the final PINN setting (10 folds of 0.5 deg blocks, a different seed per fold)
   rtm  : spread over RTM density 2200/2400/2670 kg/m^3 and reference window 5/7.5/10 arcmin (one at a time)
   ref  : formal coefficient errors of EIGEN-6C4 (one regional number, global average)
 Not included: data errors common to all members, tide system, systematic modelling errors. The result is a LOWER bound.
-Independent checks: GPS/levelling marks, and the disagreement among the four published quasigeoid grids.
+Independent checks: GPS/levelling marks, and the disagreement among the four published height anomaly grids.
+make_geoid.py repeats the comparison in geoid height.
 
     python scripts/uncertainty.py --device cuda
 """

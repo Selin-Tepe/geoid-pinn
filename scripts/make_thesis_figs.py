@@ -1,5 +1,5 @@
 """English-labelled thesis figures (PNG, 300 dpi) from the final matrix results (no new GSVS17 pass).
-    python scripts/make_thesis_figs.py --out /mnt/project-files/tez_sekiller
+    python scripts/make_thesis_figs.py --out outputs/figures
 """
 import argparse, re, sys
 from pathlib import Path

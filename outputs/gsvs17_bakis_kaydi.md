@@ -2,6 +2,8 @@
 
 Tezde raporlanacak: GSVS17'de skorlanan her yapılandırma burada tutulur.
 
+Projenin ürünü geoit yüksekliği N'dir. İstasyonda aynı N − ζ terimi hem modele hem gözleme girdiği için aşağıdaki ζ STD değerleri N STD değerleriyle birebir aynıdır.
+
 | # | Tarih (TSİ) | Ne skorlandı | Sonuç (ζ STD) | Ayar nasıl seçildi |
 |---|---|---|---|---|
 | 1 | 6–7 Ara | Geliştirme koşuları: mimari A/C, seyrek veri (24 koşu), T önseli denemeleri | 2,3 cm – metre düzeyi | Kısmen doğrulama, kısmen GSVS17 görüldükten sonra |
@@ -56,3 +58,4 @@ Not (12 Ara, plan): `FINAL_SPARSE`, `FINAL_WL`, `FINAL_EA_SEEDS` (scripts/tune_s
 | 43 | 28 Ara (bulut, CPU) | Duyarlılık: FINAL_E ayarları (uzamsal blok ayırma + erken durdurma, PINN ve DDN için aynı seçim kuralı), 10'ar tohum, 20 koşu (`FINAL_SENS_E10`) | PINN 2,22 ± 0,05; DDN 2,65 ± 0,42 (ağsız 2,20). DDN − PINN +0,43 [+0,13; +0,72] (50 km blok). Gravite doğrulama hatası iki modelde aynı (0,853 / 0,851) | Ayar değiştirilmedi; raporlanan FINAL_EA sayılarının yerine geçmez |
 | 44 | 28 Ara (bulut, CPU) | Duyarlılık: karasal anomalide normal yerçekimi normal yükseklikte (`sens_normal_height.py`), FINAL_EA ayarları, PINN ve DDN 3'er seed + aynı makinede seed 0 tekrarı (8 koşu) | PINN 2,17 / 2,20 / 2,19 (raporlanan 2,18 / 2,20 / 2,19); DDN 2,51 / 2,33 / 2,37 (2,68 / 2,24 / 2,35). Tekrar koşusu raporlananla aynı | Ayar değiştirilmedi |
 | 45 | 28 Ara (bulut, CPU) | Duyarlılık: n = 1000'de gradyan cezalı DDN (`sens_gp.py`), 5 seed + cezasız DDN seed 3–4 (7 koşu) | Cezalı 2,55 ± 0,51; cezasız aynı 5 seed 3,18 ± 0,72 (ağsız 2,20; PINN 2,27) | Ceza ağırlığı (0,1) yalnız gravite doğrulamasıyla (GSVS17 okunmadan); doğrulama ağırlıkları neredeyse ayıramıyor |
+| 46 | 28 Ara (bulut, CPU) | Geoit yüksekliği N: yayımlanmış geoit ızgaraları, 1' PINN ve ağsız taban geoit ızgarası, mevcut tahminler ızgaradaki Bouguer anomalisinden N − ζ ile (`make_geoid.py`; yeni eğitim yok) | İzgara: CGS 1,97, NGS 2,72, İTÜ 3,31 / 3,52, PINN 2,63, taban 2,48. Izgara anomalisiyle: taban 2,18, PINN 2,17, DDN 2,40. İstasyonda terimle raporlanan sayılar değişmedi | Hiçbir ayar seçilmedi |

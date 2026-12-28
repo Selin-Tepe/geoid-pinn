@@ -1,7 +1,10 @@
 # pinn-geoid-colorado
 
 GEO4902E tasarım projesi: Colorado 1 cm jeoit deneyi bölgesinde (35–40° K, 250–258° D) fizik bilgili sinir ağı
-(PINN) ile (kuazi)jeoit modeli.
+(PINN) ile bölgesel jeoit modeli. Ürün 1′ jeoit yüksekliği (N) ızgarasıdır:
+[`results/geoid/PINN_N_1arcmin.isg`](results/geoid/PINN_N_1arcmin.isg).
+
+![PINN jeoit modeli](results/geoid/N_haritasi.png)
 
 **İçindekiler:** [Amaç](#amaç) · [Sonuçlar](#sonuçlar) · [Yöntem](#yöntem) · [Veri](#veri) · [Klasör yapısı](#klasör-yapısı) ·
 [Kurulum](#kurulum) · [Adım adım çalıştırma](#adım-adım-çalıştırma) · [Doğrulama kuralları](#doğrulama-kuralları) ·
@@ -19,23 +22,27 @@ göre ne kadar doğru ve karasal veri seyrekleştiğinde ne kadar dayanıklı?
 | Ağsız taban | Referans model + arazi etkisi (RTM), ağ yok |
 | Klasik modeller | ITU LSMSA, ITU LSMHA, CGS, NGS (Colorado deneyinde yayımlanmış ızgaralar) |
 
-Bütün modeller aynı kodla (`src/pinngeoid/evaluate.py`) GSVS17 doğrulama hattında (222 istasyon) karşılaştırılır.
+Bütün modeller GSVS17 doğrulama hattının 222 istasyonunda jeoit yüksekliği N = h − H ile karşılaştırılır.
 
 ## Sonuçlar
 
-Ölçü: GSVS17 ζ (yükseklik anomalisi) farklarının ortalaması çıkarılmış standart sapması, cm. Küçük olan iyi.
+Ölçü: GSVS17'de jeoit yüksekliği (N) farklarının ortalaması çıkarılmış standart sapması, cm. Küçük olan iyi.
 
 ### Ana karşılaştırma
 
-| Model | STD (cm) |
-|---|---|
-| CGS | 1,75 |
-| NGS | 2,47 |
-| ITU LSMHA | 2,94 |
-| ITU LSMSA | 3,05 |
-| Ağsız taban (EIGEN-6C4 + RTM) | 2,20 |
-| **PINN**, tüm gravite verisi, 10 seed | **2,20 ± 0,02** |
-| DDN, tüm gravite verisi, 10 seed | 2,44 ± 0,14 |
+İki sütun iki farklı hesaplama yoludur. **İstasyonda:** modelin yükseklik anomalisine istasyonun kendi ölçülen
+gravitesi ve yüksekliğiyle bulunan N − ζ terimi eklenir (yayımlanmış modellerde Q ızgarası + aynı terim).
+**1′ jeoit ızgarası:** her modelin kendi N ızgarası istasyonlara enterpole edilir.
+
+| Model | İstasyonda | 1′ jeoit ızgarası |
+|---|---|---|
+| CGS | 1,75 | 1,97 |
+| NGS | 2,47 | 2,72 |
+| ITU LSMHA | 2,94 | 3,31 |
+| ITU LSMSA | 3,05 | 3,52 |
+| Ağsız taban (EIGEN-6C4 + RTM) | 2,20 | 2,48 |
+| **PINN**, tüm gravite verisi, 10 seed | **2,20 ± 0,02** | 2,63 (seed 0) |
+| DDN, tüm gravite verisi, 10 seed | 2,44 ± 0,14 | – |
 
 **Okuma:**
 
@@ -46,7 +53,13 @@ Bütün modeller aynı kodla (`src/pinngeoid/evaluate.py`) GSVS17 doğrulama hat
 - PINN'in tabana eklediği düzeltme küçüktür (istasyonlarda STD yaklaşık 0,35 cm) ve taban artığını azaltmaz.
 - En büyük iyileşme ağdan değil referans modelden geldi: ağsız taban xGEOID17RefB ile 2,93, EIGEN-6C4 ile 2,33 cm;
   RTM düzeltmesi bunu 2,20 cm'ye indirdi.
+- Izgara değerleri istasyon değerlerinden kötüdür: düğümdeki arazi modeli yüksekliği istasyon yüksekliğinden
+  farklıdır ve N − ζ terimi 100 m yükseklik farkında yaklaşık 2 cm değişir.
 - DDN'in tek tek seed sonuçları donanıma duyarlıdır (seed 0: GPU'da 2,49, CPU'da 2,68); PINN'inki değil.
+
+PINN ızgarasının yayımlanmış jeoit ızgaralarından farkının STD'si (ortalama çıkarılmış, ortak alan): CGS 4,44, NGS 3,53,
+ITU LSMHA 4,32, ITU LSMSA 4,28 cm ([harita](results/geoid/N_fark_haritasi.png),
+[tablo](results/geoid/izgara_farklari_N.csv)).
 
 ### Seyrek veri
 
@@ -77,7 +90,7 @@ zaten tabanın üstüne az şey ekliyor.
 
 | Deneme | GSVS17 STD (cm) |
 |---|---|
-| GPS/nivelman ζ satırlarını eğitime eklemek (PINN / DDN) | 2,76 / 3,15: tabandan kötü |
+| GPS/nivelman satırlarını eğitime eklemek (PINN / DDN) | 2,76 / 3,15: tabandan kötü |
 | Sentetik etiketle yoğunlaştırma (referans 1080 derece, PINN / DDN) | 4,6–5,0 / 8,0–9,3 |
 | Havadan veriden nokta kütle düzeltmesi | 2,50 |
 | Harmonik (nokta kütle) çözüm, EIGEN-6C4 2190 (RTM düzeltmesinden önce; o günkü taban 2,33) | 2,55 |
@@ -88,9 +101,13 @@ zaten tabanın üstüne az şey ekliyor.
 GPS/nivelman satırlarındaki 1,97 cm, PINN ve DDN ile aynı veriyi kullanmaz (geometrik veri ekler), bu yüzden
 karşılaştırılamaz.
 
-Sayıların kaynağı: [`results/kaggle_final_matrix/matrix_summary.md`](results/kaggle_final_matrix/matrix_summary.md)
+Sayıların kaynağı: [`results/geoid/`](results/geoid/) (N karşılaştırmaları),
+[`results/kaggle_final_matrix/matrix_summary.md`](results/kaggle_final_matrix/matrix_summary.md)
 (ana matris, 105 koşu), [`results/eksik_analizler/`](results/eksik_analizler/) (bootstrap, eğim RMS, ızgara),
 [`results/kaggle_gps/`](results/kaggle_gps/) ve [`outputs/gsvs17_bakis_kaydi.md`](outputs/gsvs17_bakis_kaydi.md).
+
+Koşu dosyaları ve eski tablolar ölçüyü yükseklik anomalisi (ζ) olarak yazar. İstasyonda aynı N − ζ terimi hem modele
+hem gözleme girdiği için bu STD değerleri N için birebir aynıdır.
 
 ## Yöntem
 
@@ -100,7 +117,10 @@ Kaldır–hesapla–geri ekle (remove–compute–restore):
    çıkarılır. Karasal veri gravite anomalisi, havadan veri gravite bozukluğu olarak kullanılır. Karasal veriye
    atmosfer düzeltmesi uygulanır; aykırı noktalar yalnız gravite verisinden (yerel medyan) işaretlenir.
 2. **Hesapla.** Kalan bozucu potansiyel T'yi küçük bir ağ öğrenir.
-3. **Geri ekle.** ζ = (T_ağ + T_referans) / γ + ζ_RTM.
+3. **Geri ekle.** ζ = (T_ağ + T_referans) / γ + ζ_RTM (Bruns; ara büyüklük).
+4. **Jeoit yüksekliği.** N = ζ + (Δg_B / γ) · H. Δg_B basit Bouguer anomalisi (ρ = 2670 kg/m³), H yüksekliktir.
+   İstasyonda ölçülen gravite ve nivelman yüksekliği, ızgarada karasal gravite verisi (2′ hücre medyanı, doğrusal
+   enterpolasyon) ve arazi modeli kullanılır (`src/pinngeoid/geoid.py`). Arazi düzeltmesi içermeyen bir yaklaşımdır.
 
 **Ağ** (`src/pinngeoid/models/mlp.py`): 4 gizli katman × 128, tanh. Girdi ECEF koordinatları (sabit normalleştirme)
 ve sayısal yükseklik modelinden iki arazi kanalı. Başlangıçta T = 0 olacak şekilde, donmuş başlangıç kopyası çıkarılır.
@@ -148,6 +168,7 @@ Nihai referans model EIGEN-6C4 ayrıca [ICGEM](https://icgem.gfz-potsdam.de/)'de
 | `configs/` | bölge (`region/`), eğitim ayarları (`exp/`), veri adresleri |
 | `data/` | indirilen ve işlenen veri (git'e girmez) |
 | `outputs/` | koşu dosyaları, `results.parquet`, şekiller, GSVS17 bakış kaydı |
+| `results/geoid/` | jeoit modeli (N ızgarası, haritalar) ve N karşılaştırma tabloları |
 | `results/` | nihai matrisin ve ek analizlerin sonuçları |
 | `tests/` | birim testleri ve sentetik veriyle uçtan uca testler |
 
@@ -160,7 +181,8 @@ Nihai referans model EIGEN-6C4 ayrıca [ICGEM](https://icgem.gfz-potsdam.de/)'de
 | Karşılaştırma tabanı | `eval_refb_only.py`, `evaluate_classical.py`, `baselines.py`, `ml_residual.py`, `chain_cgs.py`, `rbf_solve.py`, `rbf_survey.py`, `air_correction.py`, `hybrid.py` |
 | Ayar ve tanı | `tune_pseudo.py`, `tune_rbf.py`, `diagnose_pinn.py`, `diagnose_residuals.py`, `longwave_diag.py`, `check_rtm.py`, `ensemble_val.py`, `gpsbm_check.py` |
 | Ek deneyler | `make_synth_labels.py`, `make_gpsbm_obs.py`, `uncertainty.py`, `calibrate_uncertainty.py`, `rescore_restore.py` |
-| Analiz ve şekil | `summarize_matrix.py`, `summarize_a4.py`, `analyze_stations.py`, `make_grid.py`, `make_figures.py`, `make_thesis_figs.py`, `make_model_figs.py`, `make_fig2.py`, `make_fig7.py` |
+| Jeoit modeli | `make_grid.py` (ζ ızgarası), `make_geoid.py` (N ızgarası ve bütün N karşılaştırmaları) |
+| Analiz ve şekil | `summarize_matrix.py`, `summarize_a4.py`, `analyze_stations.py`, `make_figures.py`, `make_thesis_figs.py`, `make_model_figs.py`, `make_fig2.py`, `make_fig7.py` |
 | Duyarlılık | `sens_gpsbm.py`, `sens_ml_gpsbm.py`, `sens_vertical.py`, `sens_normal_height.py`, `sens_psd.py`, `sens_eigen_overlap.py`, `sens_normal_height_compare.py`, `sens_gp.py` (çıktılar `outputs/duyarlilik/`) |
 
 Her betiğin başındaki açıklama ne yaptığını ve nasıl çalıştırıldığını anlatır.
@@ -178,7 +200,7 @@ python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\
 pip install -r requirements.txt
 pip install torch                                       # CPU / CUDA seçimi: https://pytorch.org/get-started/locally/
 pip install -e .
-pytest -q                                               # 60 test
+pytest -q                                               # 63 test
 ```
 
 `baselines.py` ve `ml_residual.py` ayrıca `pip install scikit-learn` ister.
@@ -244,11 +266,20 @@ python scripts/summarize_matrix.py                                # outputs/matr
 `--dry-run` komutları çalıştırmadan listeler. GPS/nivelman aşamaları (`FINAL_GPS*`) önce `make_gpsbm_obs.py`,
 sentetik etiket aşaması (`FINAL_SYN`) önce `make_synth_labels.py` ister.
 
-### 6. Analiz ve şekiller
+### 6. Jeoit modeli
+
+```bash
+python scripts/make_grid.py --runs outputs/yeni/runs --run 'PINN_A_nall_s0_*FINALea6c4_pinn_s0*'   # 1' zeta ızgarası
+python scripts/make_geoid.py                                   # N ızgarası, haritalar ve tablolar -> results/geoid/
+```
+
+`make_geoid.py` eğitim yapmaz; depodaki zeta ızgarası ve kayıtlı koşularla yukarıdaki N sayılarını yeniden üretir
+(ham veri gerekir, yaklaşık 30 saniye). Yeni koşular için `--runs outputs/yeni/runs` verilir.
+
+### 7. Analiz ve şekiller
 
 ```bash
 python scripts/analyze_stations.py        # kayıtlı koşulardan düzeltme, bootstrap, eğim RMS -> results/eksik_analizler/
-python scripts/make_grid.py --runs outputs/yeni/runs --run 'PINN_A_nall_s0_*FINALea6c4_pinn_s0*'   # 1' ISG ızgarası
 ```
 
 Şekiller: `make_figures.py`, `make_thesis_figs.py`, `make_model_figs.py`, `make_fig2.py`, `make_fig7.py`.
@@ -278,7 +309,7 @@ Bu yüzden GSVS17 değerleri, hiç görülmemiş kontrol noktalarındaki doğrul
 
 ## Sınırlılıklar
 
-- Ağ, ağsız tabandan ayrışmıyor; CGS'nin 1,75 cm'lik sonucuna ulaşılmadı.
+- Ağ, ağsız tabandan ayrışmıyor; CGS'ye ulaşılmadı (1′ jeoit ızgaralarında 1,97'ye karşı 2,63 cm).
 - GSVS17 tek bir hattır (yaklaşık 37,2–37,7° K). Taban artığı yaklaşık 73 km boyunca ilişkili olduğundan 222 istasyon
   yaklaşık 11 bağımsız örneğe karşılık gelir. Sonuçlar bölgenin tamamına genellenemez.
 - Tek bölge denendi.
@@ -286,22 +317,23 @@ Bu yüzden GSVS17 değerleri, hiç görülmemiş kontrol noktalarındaki doğrul
   örtüşme ölçülemiyor. Dolaylı sınama (`scripts/sens_eigen_overlap.py`): modelin n > 300 bandındaki sinyali (17,7 mGal)
   bağımsız GRAV-D uçak verisiyle 2,8 mGal içinde uyuşuyor, yani model bu bölgede yüzey gravitesi bilgisi içeriyor
   (belgesine göre karalarda EGM2008).
-- GSVS17 dışındaki 194 GPS/nivelman noktası ikinci doğrulama olarak ayırt edici değil: ağsız taban 5,98, PINN 6,03,
-  DDN 6,03 cm (`scripts/sens_gpsbm.py`).
+- GSVS17 dışındaki 194 GPS/nivelman noktası ikinci doğrulama olarak ayırt edici değil: N farkının STD'si ağsız taban
+  5,74, PINN 5,77, DDN 5,74, CGS 4,89 cm ([`gpsbm_N.csv`](results/geoid/gpsbm_N.csv)). Noktaların gürültüsü baskındır.
 - GPS/nivelman artığıyla ML sonucu sağlam değil: GSVS17'ye 5 km'den yakın 10 nokta çıkarılınca GBM 1,97 cm'den
   2,26 cm'ye döner (`scripts/sens_ml_gpsbm.py`).
 - Gel-git sistemi dönüşümü uygulanmadı. Olası bir sistem uyumsuzluğunun GSVS17 STD'sine etkisi en fazla 0,04 cm
   (`scripts/sens_vertical.py`). Modellerin sistemleri `outputs/gate_report.txt` içinde.
-- Geoit–kuasigeoit ayrımı basit Bouguer anomalisiyle hesaplanır; bu, nivelman yüksekliklerinin normal yüksekliğe
-  dönüşümüyle 0,03 cm içinde aynıdır. Onun yerine CGS veya NGS ızgara ayrımı kullanılsaydı STD'ler 0,05–0,5 cm büyürdü
-  (PINN tabandan 0,1–0,2 cm kötü, DDN yine PINN'den kötü).
+- N − ζ terimi basit Bouguer anomalisiyle hesaplanır; bu, nivelman yüksekliklerinin normal yüksekliğe tam
+  dönüşümüyle 0,01 cm içinde aynı sonucu verir. Onun yerine CGS veya NGS ızgaralarının ayrımı kullanılsaydı STD'ler
+  0,1–0,4 cm büyürdü (PINN tabandan 0,1–0,2 cm kötü, DDN yine PINN'den kötü).
 - Karasal anomalide normal yerçekimi, normal yükseklik yerine ortometrik yükseklikte hesaplanır (ortalama 0,16 mGal
   fark). Düzeltilerek yeniden eğitildiğinde PINN'in STD'si en fazla 0,01 cm değişir (`scripts/sens_normal_height.py`).
 - DDN'in PINN'den kötü olması uzun eğitimden kaynaklanmıyor: ikisi de aynı kuralla (blok ayırma + erken durdurma, 10
   tohum) eğitildiğinde PINN 2,22 ± 0,05, DDN 2,65 ± 0,42 cm (`outputs/sens_e10/`).
-- Hataların ve model farklarının dalga boyu dağılımı `outputs/duyarlilik/psd_*.csv` içindedir.
+- Hataların dalga boyu dağılımı [`results/geoid/dalga_boyu_N.csv`](results/geoid/dalga_boyu_N.csv) içindedir.
 - Belirsizlik haritası (`uncertainty.py`, medyan 3,5 cm) kalibre edilmiş bir güven aralığı değildir; büyük kısmı referans
-  modelin küresel formal hatasından gelir.
+  modelin küresel formal hatasından gelir. Yayımlanmış jeoit ızgaralarıyla karşılaştırması
+  [`belirsizlik_N.csv`](results/geoid/belirsizlik_N.csv) içindedir (N − ζ teriminin hatası dahil değil).
 - Seyrek veride (n = 1000) basit bir gradyan cezası DDN'in STD'sini 3,18'den 2,55 cm'ye indirir (PINN 2,27 cm,
   `scripts/sens_gp.py`). Yani PINN'in seyrek verideki üstünlüğünün büyük kısmı bir düzgünlük cezasıyla da elde
   edilebiliyor. Ceza ağırlığını gravite doğrulaması neredeyse ayıramıyor.

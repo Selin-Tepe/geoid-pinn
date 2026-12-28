@@ -1,7 +1,8 @@
-"""B6 + A1 map: write the PINN quasi-geoid on the 1' ISG grid, the learned correction field, and difference maps/stats vs the ready-made ISG models.
+"""Write the PINN height anomaly (the intermediate quantity) on the 1' ISG grid and the learned correction field.
+make_geoid.py turns this grid into the geoid model N.
 
     python scripts/make_grid.py --run 'PINN_A_nall_s0_*FINALea6c4_pinn_s0*' [--runs outputs/rerun/runs] [--processed e6c4]
-No GSVS17 involved (grid + other published models only).
+No GSVS17 score is computed (the line is only drawn on the map).
 """
 import argparse, sys
 from pathlib import Path
@@ -61,32 +62,14 @@ body = "\n".join(" ".join(f"{v:10.4f}" for v in row) for row in grid)
 (out / f"{a.name}_1arcmin.isg").write_text(head + "end_of_head ==================================================\n" + body + "\n", encoding="latin-1")
 print("wrote ISG")
 
-# difference to published models (mean removed, on the nodes each model covers)
-rows = []
-for nm, f in (("CGS_FFTDB", "Colorado_2019_ColFFTDB-CGS2019_gravQ_20220518.isg"), ("NGS_SHAWG", "Colorado_2019_ColSHAWG-NGS2019_gravQ_20220321.isg"),
-              ("ITU_LSMHA", "Colorado_2021_ColLSMHA2021_gravQ_20210420.isg"), ("ITU_LSMSA", "Colorado_2020_ColLSMSA2020_gravQ_20210420.isg")):
-    g = read_isg(ROOT / "data" / "raw" / f)
-    v = g.sample(la, lo)
-    ok = np.isfinite(v)
-    for lab, arr in (("PINN", zeta), ("taban(EIGEN-6C4+RTM)", base)):
-        dd = (arr - v)[ok]
-        rows.append(dict(model=nm, vs=lab, n=int(ok.sum()), mean_cm=100 * dd.mean(), std_cm=100 * dd.std(), p99_abs_cm=100 * np.percentile(np.abs(dd - dd.mean()), 99)))
-    if nm == "CGS_FFTDB":
-        dcgs = (zeta - v).reshape(shape)
-        dcgs = dcgs - np.nanmean(dcgs)
-tab = pd.DataFrame(rows); tab.to_csv(out / "B6_ISG_fark_istatistik.csv", index=False)
-print(tab.round(2).to_string())
-
 # figures
 ext = [lon.min() - 360, lon.max() - 360, lat.min(), lat.max()]
 gs = pd.read_csv(next(Path(a.runs).glob(a.run + "/gsvs17_stations.csv")))
 c = 100 * (corr.reshape(shape) - np.mean(corr))
-fig, ax = plt.subplots(1, 2, figsize=(13, 4.6))
-im = ax[0].imshow(c, origin="lower", extent=ext, cmap="RdBu_r", vmin=-np.percentile(np.abs(c), 99), vmax=np.percentile(np.abs(c), 99), aspect="auto")
-ax[0].plot(gs["lon"] - 360, gs["lat"], "k-", lw=0.8); plt.colorbar(im, ax=ax[0], label="cm"); ax[0].set_title(f"Ağın öğrendiği düzeltme c = ζ_PINN − ζ_taban (ort. çıkarılmış), STD {c.std():.2f} cm\nsiyah: GSVS17 hattı")
-ax[0].set_xlabel("boylam"); ax[0].set_ylabel("enlem")
-im = ax[1].imshow(100 * dcgs, origin="lower", extent=ext, cmap="RdBu_r", vmin=-10, vmax=10, aspect="auto")
-plt.colorbar(im, ax=ax[1], label="cm"); ax[1].set_title("ζ_PINN − ζ_CGS (ort. çıkarılmış)"); ax[1].set_xlabel("boylam")
+fig, ax = plt.subplots(figsize=(7, 4.6))
+im = ax.imshow(c, origin="lower", extent=ext, cmap="RdBu_r", vmin=-np.percentile(np.abs(c), 99), vmax=np.percentile(np.abs(c), 99), aspect="auto")
+ax.plot(gs["lon"] - 360, gs["lat"], "k-", lw=0.8); plt.colorbar(im, ax=ax, label="cm"); ax.set_title(f"Ağın öğrendiği düzeltme c = N_PINN − N_taban (ort. çıkarılmış), STD {c.std():.2f} cm\nsiyah: GSVS17 hattı", fontsize=10)
+ax.set_xlabel("boylam"); ax.set_ylabel("enlem")
 fig.tight_layout(); fig.savefig(out / "A1_duzeltme_haritasi.png", dpi=160)
 # radial PSD of the correction field (exploratory, not used in the thesis)
 from numpy.fft import fft2, fftshift
