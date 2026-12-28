@@ -6,6 +6,8 @@ Veri: GSVS17 222 istasyon, ortalama çıkarılmış STD (cm, ddof=1). Koşular: 
 - Ağsız taban 2,20; PINN 2,205 ± 0,014 (10 seed); DDN 2,44 ± 0,23 (10 seed).
 - Kaggle matrisi (ana sayı): PINN 2,20 ± 0,02, DDN 2,44 ± 0,14. CPU tekrarı aynı sonucu veriyor. DDN seed başına donanıma duyarlı (seed 0: 2,68 CPU, 2,49 Kaggle); PINN seed'leri kayıtla birebir tutuyor (seed 0: 2,18).
 
+- Eşleşmiş seed karşılaştırması: Kaggle'da PINN 10/10 seed'de DDN'den iyi; CPU tekrarında 9/10 (seed 9: DDN 2,17, PINN 2,20). Tezde Kaggle sayısı kullanılacaksa bu fark da belirtilmeli.
+
 ## A1 Ağın tabana eklediği düzeltme c = ζ_ağ − ζ_taban
 - PINN, istasyonlarda STD 0,35 cm (seed 0,25–0,43), maks |c−ort| 0,5–0,9 cm. Bölge ızgarasında (seed 0) STD 0,44, maks 1,8 cm.
 - c ile taban artığı arasında korelasyon: PINN −0,07, DDN +0,03 (seed ortalaması). Regresyon eğimi ≈ −0,01 (PINN); yararlı bir düzeltme −1 civarı olurdu.
@@ -57,3 +59,20 @@ Veri: GSVS17 222 istasyon, ortalama çıkarılmış STD (cm, ddof=1). Koşular: 
 
 ## B4 notu
 - PINN = DDN + Laplace; "yalnız temel denklem" = DDN, "yalnız Laplace" gravite verisiz anlamsız. w_L süpürmesi (0/10/100/1000/10000) bu ablasyonu zaten karşılıyor. Eksik tek kısıt: T önseli (w_T=1); önselsiz PINN koşuları çalışıyor (aşağıdaki A4 bölümü).
+
+## A4 DDN adil mi? ve B4 (n = 1000 karasal nokta, hold-out + erken durdurma, seed 0–2, GSVS17 ζ STD cm)
+| model | STD | not |
+|---|---|---|
+| PINN (nihai ayar) | 2,27 ± 0,04 | Kaggle matrisi: 2,27 ± 0,10 (5 seed) |
+| DDN (nihai ayar) | 3,33 ± 0,64 | Kaggle: 3,23 ± 0,64 (5 seed) |
+| DDN + weight decay 1 | 3,15 ± 0,80 | decay başlangıç ağırlıklarına, yani T = 0'a doğru |
+| DDN + weight decay 10 | 3,47 ± 1,19 | |
+| DDN küçük ağ (3 × 32) | 3,17 ± 0,49 | |
+| PINN, T önseli yok (w_T = 0) | 8,02 ± 1,12 | |
+- Denenen iki başka düzenlileştirici (weight decay, küçük ağ) DDN'i PINN düzeyine getirmiyor; dropout ve gradyan cezası denenmedi. Dolayısıyla "herhangi bir düzenlileştirici aynı kazancı verir" denemez, ama "yalnız Laplace verebilir" de gösterilmiş değil.
+- T önseli kaldırılınca PINN 8 cm'e çıkıyor: PINN'in sonucu Laplace + T önseli birlikte. Doğrulama gravitesi bunu göremiyor (val kazancı aynı, ~0,088): gravite yalnız T'nin türevlerini kısıtlıyor.
+- **A2 için ek:** `tune_sweep.py`'deki FINAL_PRIOR notuna göre PINN'e T önseli ilk final GSVS17 skorları görüldükten SONRA eklendi. Tezde "GSVS17'den etkilenen kararlar" listesine referans model seçimi ve RTM düzeltmesiyle birlikte bunu da yaz.
+- Bu koşular 18 yeni GSVS17 bakışıdır (bakış kaydına eklendi); hiçbiri ayar seçmek için kullanılmadı. Nihai tekrar 20 koşu + eğri için 4 koşu da bakıştır.
+
+## Şekil 7 (eğitim/doğrulama eğrisi)
+FINAL_E (hold-out + erken durdurma), seed 0–1: PINN 2,25 / 2,30 cm, DDN 2,56 / 3,09 cm. DDN'in en iyi adımı 160–280 ve seed 0'da sonrasında doğrulama hatası yükseliyor (aşırı öğrenme); PINN'de 1940–2800 ve yükselme yok. Eğitim ve doğrulama eğrileri farklı blokların verisi olduğundan seviyeleri birbiriyle değil, her eğri kendi başlangıcıyla kıyaslanmalı.

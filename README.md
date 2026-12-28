@@ -51,3 +51,11 @@ Kaynaklar `configs/data_sources.yaml` içinde (NGS ve ISG açık erişim sayfala
 - REFB `.gfc` dosyasında C00 = 0 yazılı (merkezi terim atlanmış). Sentez T = −GM/r (ζ ≈ −6,4·10⁶ m) veriyordu; `read_gfc` artık C00 = 1 yapıyor.
 - RTM: REFB serisi referans yüzeyin altındaki noktalarda analitik devam ettirme olduğu için, referans yüzeyin üstündeki referans kütlenin çekiminin 2 katı eklenir (`rtm._block`). Bu olmadan karasal artık ile RTM korelasyonu −0,24, olunca +0,89–0,94.
 - RTM ayrıca: sonuç bölge sınırında (DEM dışı kütle yok) eksik; hava gravitesi için DEM'in 258°E dışındaki noktalarda kesilir.
+
+## Sonuçlar nerede, nasıl üretilir
+
+- Ana sayılar: `results/kaggle_final_matrix/matrix_summary.md` (105 koşu). Ek analizler: `results/eksik_analizler/sayilar_28aralik.md`, ayar tablosu `results/eksik_analizler/ayar_tablosu_ve_notlar.md`, GSVS17 bakış kaydı `docs/gsvs17_bakis_kaydi.md`.
+- Veri: `python scripts/download_data.py`; EIGEN-6C4 `.gfc` dosyası ICGEM'den `data/raw/EIGEN-6C4.gfc` olarak indirilir.
+- Hazırlık: `python scripts/prepare.py --gfc data/raw/EIGEN-6C4.gfc --out data/processed/e6c4 --rtm-density 2400 --rtm-window 7.5`
+- Nihai koşular: `python scripts/run_stage_to.py --stage FINAL_EA --out outputs/rerun` ve `--stage FINAL_EA_SEEDS`
+- Analiz: `scripts/analyze_stations.py` (düzeltme, bootstrap, eğim RMS), `scripts/make_grid.py` (1′ ISG ızgarası), `scripts/make_thesis_figs.py`, `make_model_figs.py`, `make_fig2.py`, `make_fig7.py` (şekiller).

@@ -61,8 +61,7 @@ body = "\n".join(" ".join(f"{v:10.4f}" for v in row) for row in grid)
 (out / f"{a.name}_1arcmin.isg").write_text(head + "end_of_head ==================================================\n" + body + "\n", encoding="latin-1")
 print("wrote ISG")
 
-# difference to published models (mean removed, whole grid and inside the training window rows)
-P = ["P", out]
+# difference to published models (mean removed, on the nodes each model covers)
 rows = []
 for nm, f in (("CGS_FFTDB", "Colorado_2019_ColFFTDB-CGS2019_gravQ_20220518.isg"), ("NGS_SHAWG", "Colorado_2019_ColSHAWG-NGS2019_gravQ_20220321.isg"),
               ("ITU_LSMHA", "Colorado_2021_ColLSMHA2021_gravQ_20210420.isg"), ("ITU_LSMSA", "Colorado_2020_ColLSMSA2020_gravQ_20210420.isg")):
@@ -80,7 +79,7 @@ print(tab.round(2).to_string())
 
 # figures
 ext = [lon.min() - 360, lon.max() - 360, lat.min(), lat.max()]
-gs = pd.read_csv(next(Path(a.runs).glob(a.run.replace("*", "*") + "/gsvs17_stations.csv")))
+gs = pd.read_csv(next(Path(a.runs).glob(a.run + "/gsvs17_stations.csv")))
 c = 100 * (corr.reshape(shape) - np.mean(corr))
 fig, ax = plt.subplots(1, 2, figsize=(13, 4.6))
 im = ax[0].imshow(c, origin="lower", extent=ext, cmap="RdBu_r", vmin=-np.percentile(np.abs(c), 99), vmax=np.percentile(np.abs(c), 99), aspect="auto")
@@ -89,7 +88,7 @@ ax[0].set_xlabel("boylam"); ax[0].set_ylabel("enlem")
 im = ax[1].imshow(100 * dcgs, origin="lower", extent=ext, cmap="RdBu_r", vmin=-10, vmax=10, aspect="auto")
 plt.colorbar(im, ax=ax[1], label="cm"); ax[1].set_title("ζ_PINN − ζ_CGS (ort. çıkarılmış)"); ax[1].set_xlabel("boylam")
 fig.tight_layout(); fig.savefig(out / "A1_duzeltme_haritasi.png", dpi=160)
-# spectral content of c along the GSVS17 line is in analyze_stations; here: radial PSD of the correction field
+# radial PSD of the correction field (exploratory, not used in the thesis)
 from numpy.fft import fft2, fftshift
 f = corr.reshape(shape) - np.mean(corr)
 F = np.abs(fft2(f * np.outer(np.hanning(shape[0]), np.hanning(shape[1])))) ** 2
