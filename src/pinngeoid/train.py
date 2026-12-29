@@ -25,7 +25,9 @@ DEFAULTS = dict(hidden=128, layers=4, activation="tanh", fourier_sigma=None, fou
                 n_colloc=2048, resample_every=200, val_every=100, patience=12,
                 dtype="float32", seed=0, min_steps=3000,
                 w_z=0.0, sigma_z=0.03,        # GPS/levelling zeta rows (kind "gpsbm"): weight and noise [m]; off unless rows exist
-                weight_decay=0.0)             # decay towards the INITIAL weights, i.e. towards T = 0
+                weight_decay=0.0,             # decay towards the INITIAL weights, i.e. towards T = 0
+                w_L_end=None,                 # anneal the Laplace weight log-linearly from w_L to w_L_end over `steps`
+                colloc_p=0.0)                 # > 0: Laplace residual weighted by (mean data density / local density)^colloc_p
 
 
 @dataclass
@@ -173,12 +175,26 @@ def train(obs_train, obs_val, region, cfg=None, device="cpu", log=None):
     n_tr = len(tr["y"])
     res.val_zero = _misfit(model, va, scale)                 # network outputs T=0 here: the REFB+RTM baseline
 
+    dens = None
+    if c["colloc_p"] > 0:                     # horizontal density of the TRAINING observations, 0.05 deg grid smoothed over 0.25 deg
+        from scipy.ndimage import gaussian_filter
+        la0, la1 = region["lat"]; lo0, lo1 = region["lon"]
+        nla, nlo = int(round((la1 - la0) / 0.05)), int(round((lo1 - lo0) / 0.05))
+        H = np.histogram2d(obs_train["lat"].to_numpy(), obs_train["lon"].to_numpy() % 360.0, bins=(nla, nlo), range=((la0, la1), (lo0, lo1)))[0]
+        dens = gaussian_filter(H, 5.0, mode="nearest")
+    colloc_w = [None]
+
     def draw_colloc():
         n = c["n_colloc"]
         lat = rng.uniform(*region["lat"], n); lon = rng.uniform(*region["lon"], n)
         lo = h_lo(lat, lon) if callable(h_lo) else np.full(n, float(h_lo))
         h = rng.uniform(lo, region["h_hi"])                  # only above the terrain: mass-free
         x, y, z = coords.geodetic_to_ecef(lat, lon, h)
+        if dens is not None:                                 # strong where data are sparse, weak where dense; mean weight 1
+            i = np.clip(((lat - region["lat"][0]) / 0.05).astype(int), 0, dens.shape[0] - 1)
+            j = np.clip(((lon - region["lon"][0]) / 0.05).astype(int), 0, dens.shape[1] - 1)
+            wx = np.clip((dens.mean() / (dens[i, j] + 0.05 * dens.mean())) ** c["colloc_p"], 0.1, 10.0)
+            colloc_w[0] = torch.as_tensor(wx / wx.mean(), dtype=dtype, device=device)
         return torch.as_tensor(np.column_stack([x, y, z]) - centre, dtype=dtype, device=device)
 
     for step in range(1, c["steps"] + 1):
@@ -198,7 +214,10 @@ def train(obs_train, obs_val, region, cfg=None, device="cpu", log=None):
             if colloc is None or step % c["resample_every"] == 1:
                 colloc = draw_colloc()
             _, _, lap = potential_derivatives(model, colloc, laplacian=True)
-            loss_L = ((lap / c["alpha_L"]) ** 2).mean()
+            sq = (lap / c["alpha_L"]) ** 2
+            loss_L = sq.mean() if colloc_w[0] is None else (sq.reshape(-1) * colloc_w[0]).mean()
+            if c["w_L_end"] is not None:
+                lam["w_L"] = float(c["w_L"]) * (float(c["w_L_end"]) / float(c["w_L"])) ** (step / c["steps"])
             loss = loss + lam["w_L"] * loss_L
         if c["w_T"] > 0:                                     # gravity only sees gradients of T: this closes the null space
             if colloc is None or step % c["resample_every"] == 1:
