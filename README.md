@@ -1,7 +1,7 @@
 # pinn-geoid-colorado
 
 GEO4902E tasarım projesi: Colorado 1 cm jeoit deneyi bölgesinde (35–40° K, 250–258° D) fizik bilgili sinir ağı
-(PINN) ile bölgesel jeoit modeli. Ürün 1′ jeoit yüksekliği (N) ızgarasıdır:
+(PINN) ile bölgesel jeoit modeli. Depodaki 1′ jeoit yüksekliği (N) ızgarası tek ağlı PINN'e aittir:
 [`results/geoid/PINN_N_1arcmin.isg`](results/geoid/PINN_N_1arcmin.isg).
 
 ![PINN jeoit modeli](results/geoid/N_haritasi.png)
@@ -17,8 +17,9 @@ göre ne kadar doğru ve karasal veri seyrekleştiğinde ne kadar dayanıklı?
 
 | Kısaltma | Anlamı |
 |---|---|
-| PINN | Gravite verisi + Laplace kaybı ile eğitilen ağ |
-| DDN | Aynı ağ, Laplace ağırlığı 0. Başka hiçbir fark yok |
+| Yerel PINN | Küçük, örtüşen yerel ağlardan oluşan PINN (sonlu tabanlı PINN). Tezin ana sonucu |
+| PINN | Gravite verisi + Laplace kaybı ile eğitilen tek ağ |
+| DDN | Aynı ağ, Laplace ağırlığı 0. Başka hiçbir fark yok (yerel ağ için: yerel DDN) |
 | Ağsız taban | Referans model + arazi etkisi (RTM), ağ yok |
 | Klasik modeller | ITU LSMSA, ITU LSMHA, CGS, NGS (Colorado deneyinde yayımlanmış ızgaralar) |
 
@@ -41,17 +42,26 @@ gravitesi ve yüksekliğiyle bulunan N − ζ terimi eklenir (yayımlanmış mod
 | ITU LSMHA | 2,94 | 3,31 |
 | ITU LSMSA | 3,05 | 3,52 |
 | Ağsız taban (EIGEN-6C4 + RTM) | 2,20 | 2,48 |
-| **PINN**, tüm gravite verisi, 10 seed | **2,20 ± 0,02** | 2,63 (seed 0; 2′ düğümlerde 3,05) |
-| DDN, tüm gravite verisi, 10 seed | 2,44 ± 0,14 | – |
+| Klasik nokta kütle (ayrılmış graviteyle ayarlı) | 2,19 | – |
+| **Yerel PINN**, tüm gravite verisi, 5 seed | **1,65** (1,57 ile 1,69) | 2,03 (5 seed ortalaması) |
+| Yerel DDN, 5 seed | 1,76 | – |
+| PINN (tek ağ), tüm gravite verisi, 10 seed | 2,20 ± 0,02 | 2,63 (seed 0; 2′ düğümlerde 3,05) |
+| DDN (tek ağ), tüm gravite verisi, 10 seed | 2,44 ± 0,14 | – |
 
 **Okuma:**
 
-- **Ağ, ağsız tabandan ayrışmıyor.** PINN'in tabana göre kazancı yok (2,20'ye karşı 2,20). Blok-bootstrap ile
+- **Yerel PINN ağsız tabanı geçiyor:** fark −0,55 cm (50 km blok bootstrap, %95 güven aralığı −0,83 ile −0,35).
+  Ayarlı klasik çözümden farkı (−0,53 cm; −1,12 ile +0,19) ve CGS'den farkı anlamlı değildir.
+- **Bu kazanç arazi modeline bağlıdır.** RTM referans yüzeyi derece 2190'da keskin kesilirse ağsız çözüm 2,12 cm'ye
+  iner ve yerel PINN GSVS17'de ek kazanç vermez.
+- GPS/nivelman noktalarında ayarlı klasik çözüm yerel PINN'den düşük değer verir (640 noktada 8,55'e karşı 8,82 cm).
+- Aşağıdaki maddeler **tek ağlı** PINN içindir.
+- **Tek ağ, ağsız tabandan ayrışmıyor.** PINN'in tabana göre kazancı yok (2,20'ye karşı 2,20). Blok-bootstrap ile
   PINN − taban farkı 0,00 cm (50 km blok, %95 güven aralığı −0,12 ile +0,10).
 - PINN, DDN'den tutarlı biçimde iyi: GPU koşularında 10 seed'in 10'unda (ortalama fark 0,24 cm, p < 0,001), CPU
   tekrarında 10'da 9. Fark, GSVS17'nin kendi doğruluğuna (1,2–1,5 cm) göre küçüktür.
 - PINN'in tabana eklediği düzeltme küçüktür (istasyonlarda STD yaklaşık 0,35 cm) ve taban artığını azaltmaz.
-- En büyük iyileşme ağdan değil referans modelden geldi: ağsız taban xGEOID17RefB ile 2,93, EIGEN-6C4 ile 2,33 cm;
+- Tek ağlı çalışmada en büyük iyileşme ağdan değil referans modelden geldi: ağsız taban xGEOID17RefB ile 2,93, EIGEN-6C4 ile 2,33 cm;
   RTM düzeltmesi bunu 2,20 cm'ye indirdi.
 - Izgara değerleri istasyon değerlerinden kötüdür: düğümdeki arazi modeli yüksekliği istasyon yüksekliğinden
   farklıdır ve N − ζ terimi 100 m yükseklik farkında yaklaşık 2,5–3 cm değişir.
@@ -63,6 +73,8 @@ ITU LSMHA 4,32, ITU LSMSA 4,28 cm ([harita](results/geoid/N_fark_haritasi.png),
 [tablo](results/geoid/izgara_farklari_N.csv)).
 
 ### Seyrek veri
+
+Bu bölüm ve sonraki iki bölüm tek ağlı PINN içindir.
 
 Yalnız karasal gravite seyreltilir, havadan veri tam kalır. 5 seed, uzamsal blok doğrulaması ve erken durdurma.
 
@@ -128,6 +140,13 @@ Kaldır–hesapla–geri ekle (remove–compute–restore):
 −(W₀ − U₀)/γ değil). IHRS değeri W₀ = 62 636 853,4 m²/s² için **+0,760 m** eklenir. STD'ler ortalama çıkarılarak
 hesaplandığından etkilenmez.
 
+**Yerel PINN** (`scripts/local_pinn/`): kalan potansiyel, 30 km aralıklı bir ızgaraya yerleştirilmiş 594 küçük ağın
+yumuşak pencerelerle birleştirilmiş toplamıdır (ilk katman sinüs, ikinci tanh, genişlik 32; toplam 722.304 parametre).
+Optimize edici SOAP, 2000 adım. Ağırlıklar: havadan veri 10, Laplace 1, T ön bilgisi 300 (derece 2190) veya 3 (1080).
+Ayarlar GSVS17 puanı hesaplanmadan önce, ayrılmış gravite blokları ve sentetik bir alanla seçildi.
+
+Aşağıdaki ağ, kayıp ve nihai ayar tek ağlı PINN içindir.
+
 **Ağ** (`src/pinngeoid/models/mlp.py`): 4 gizli katman × 128, tanh. Girdi ECEF koordinatları (sabit normalleştirme)
 ve sayısal yükseklik modelinden iki arazi kanalı. Başlangıçta T = 0 olacak şekilde, donmuş başlangıç kopyası çıkarılır.
 
@@ -174,6 +193,8 @@ Nihai referans model EIGEN-6C4 ayrıca [ICGEM](https://icgem.gfz-potsdam.de/)'de
 | `configs/` | bölge (`region/`), eğitim ayarları (`exp/`), veri adresleri |
 | `data/` | indirilen ve işlenen veri (git'e girmez) |
 | `outputs/` | koşu dosyaları, `results.parquet`, şekiller, GSVS17 bakış kaydı |
+| `scripts/local_pinn/` | yerel PINN (tezin ana sonucu), çalıştırıldığı haliyle; bkz. oradaki README |
+| `scripts/klasik_ayarli/` | ayrılmış graviteyle ayarlanan klasik nokta kütle çözümü, çalıştırıldığı haliyle |
 | `results/geoid/` | jeoit modeli (N ızgarası, haritalar) ve N karşılaştırma tabloları |
 | `results/` | nihai matrisin ve ek analizlerin sonuçları |
 | `tests/` | birim testleri ve sentetik veriyle uçtan uca testler |
@@ -315,12 +336,16 @@ Bu yüzden GSVS17 değerleri, hiç görülmemiş kontrol noktalarındaki doğrul
 
 ## Sınırlılıklar
 
-- Ağ, ağsız tabandan ayrışmıyor; CGS'ye ulaşılmadı (1′ jeoit ızgaralarında 1,97'ye karşı 2,63 cm).
+- Yerel PINN'in kazancı arazi modeline bağlıdır (yukarıya bakın). Tek ağlı PINN ağsız tabandan ayrışmıyor.
+- GSVS17 kör bir sınama değildir: birçok kez puanlandı ve yerel PINN tek ağın sonuçları görüldükten sonra tasarlandı.
+- `results/geoid/` içindeki N ızgarası ve haritalar tek ağlı PINN'e aittir; yerel PINN ızgarası depoda yoktur.
+- Yerel PINN ve klasik ayar betikleri çalıştırıldıkları haliyle eklendi; dosya yolları o makineye göredir ve depoyu
+  klonlayıp doğrudan çalıştırmak mümkün değildir.
 - Kontrol yükseklikleri nivelman düzeltmesine duyarlıdır: GSVS17 dosyasındaki ikinci (Remmer kırılma düzeltmeli)
-  ortometrik yükseklik sütunuyla istasyonda PINN 2,36, ağsız taban 2,48, DDN 2,55, CGS 2,28 cm (CGS'de 1,75 yerine).
+  ortometrik yükseklik sütunuyla istasyonda yerel PINN 2,05, PINN 2,36, ağsız taban 2,48, DDN 2,55, CGS 2,28 cm (CGS'de 1,75 yerine).
 - GSVS17 tek bir hattır (yaklaşık 37,2–37,7° K). Taban artığı yaklaşık 73 km boyunca ilişkili olduğundan 222 istasyon
   yaklaşık 11 bağımsız örneğe karşılık gelir. Sonuçlar bölgenin tamamına genellenemez.
-- Tek bölge denendi.
+- Sonuçlar Colorado içindir. Tek ağlı yöntem Auvergne'de (Fransa) de denendi; yöntemlerin sıralaması tekrarlanmadı.
 - EIGEN-6C4 eğitimde kullanılan graviteyle örtüşen veri içeriyor olabilir; hangi noktaları kullandığı yayımlanmadığı için
   örtüşme ölçülemiyor. Dolaylı sınama (`scripts/sens_eigen_overlap.py`): modelin n > 300 bandındaki sinyali (17,7 mGal)
   bağımsız GRAV-D uçak verisiyle 2,8 mGal içinde uyuşuyor, yani model bu bölgede yüzey gravitesi bilgisi içeriyor
@@ -333,7 +358,7 @@ Bu yüzden GSVS17 değerleri, hiç görülmemiş kontrol noktalarındaki doğrul
   (`scripts/sens_vertical.py`). Modellerin sistemleri `outputs/gate_report.txt` içinde.
 - N − ζ terimi basit Bouguer anomalisiyle hesaplanır; bu, nivelman yüksekliklerinin normal yüksekliğe tam
   dönüşümüyle 0,01 cm içinde aynı sonucu verir. Onun yerine CGS veya NGS ızgaralarının ayrımı kullanılsaydı STD'ler
-  0,1–0,4 cm büyürdü (PINN tabandan 0,1–0,2 cm kötü, DDN yine PINN'den kötü).
+  0,2–0,4 cm büyürdü (PINN tabandan 0,1–0,2 cm kötü, DDN yine PINN'den kötü).
 - Karasal anomalide normal yerçekimi, normal yükseklik yerine ortometrik yükseklikte hesaplanır (ortalama 0,16 mGal
   fark). Düzeltilerek yeniden eğitildiğinde PINN'in STD'si en fazla 0,01 cm değişir (`scripts/sens_normal_height.py`).
 - DDN'in PINN'den kötü olması uzun eğitimden kaynaklanmıyor: ikisi de aynı kuralla (blok ayırma + erken durdurma, 10
