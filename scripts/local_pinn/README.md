@@ -1,9 +1,34 @@
-# Finite-basis (local-net) PINN experiments
+# Yerel (sonlu tabanlı) PINN: tezin ana sonucu
 
-Exploratory scripts, not part of the thesis pipeline. Soft Laplace penalty, local tanh sub-networks, SOAP optimiser, prior on the disturbing potential.
+30 km aralıklı bir ızgaraya yerleştirilmiş 594 küçük ağ, yumuşak pencerelerle birleştirilir. Yumuşak Laplace cezası,
+SOAP optimize edici, bozucu potansiyele ön bilgi. Donmuş ayar `frozen2190.json` dosyasındadır.
 
-- `fb.py` / `fb2.py`: network and training (`fb2` adds a prior on survey offsets).
-- `run.py`, `run2.py`: setting selection on held-out gravity blocks and synthetic fields; GSVS17 observations are not read.
-- `final3.py`, `final4.py`: frozen settings on all gravity (`frozen2190.json`, `frozen_c2.json`); `score3.py`, `gps2190.py`: scoring.
+## Ana sonucu yeniden üretmek
 
-Paths are hard-coded for the machine they were run on (`ROOT` in `common.py`, the project output folder); adjust before running.
+Depo kökünden, `data/processed/e6c4` hazırlandıktan sonra (ana README, 1. ve 2. adımlar):
+
+```bash
+for s in 0 1 2 3 4; do
+  python scripts/local_pinn/final3.py pinn $s      # -> outputs/local_pinn/final3/pinn_s$s.npz, .pt
+  python scripts/local_pinn/final3.py ddn $s       # aynı ağ, Laplace ağırlığı 0
+done
+python scripts/local_pinn/score_main.py            # GSVS17: ağsız taban, yerel PINN, yerel DDN
+python scripts/local_pinn/make_local_grid.py       # -> results/geoid/LocalPINN_N_1arcmin.isg
+```
+
+`final3.py` GSVS17 gözlemlerini okumaz, yalnız istasyon konumlarını kullanır. Farklı donanım ve torch sürümlerinde
+sonuçlar küçük miktarda değişebilir.
+
+| Dosya | İçerik |
+|---|---|
+| `common.py` | veri okuma, koordinatlar, veri bölmeleri |
+| `fb.py` | ağ, SOAP ve eğitim |
+| `final3.py`, `frozen2190.json` | ana sonucun eğitimi ve donmuş ayarı (derece 2190) |
+| `score_main.py` | ana sonucun GSVS17 puanı |
+| `make_local_grid.py` | ana sonucun 1′ jeoit ızgarası |
+
+## Diğer betikler: deney kaydı
+
+Klasördeki öteki dosyalar (`run*.py`, `fb2.py`, `final*.py`, `score*.py`, `gps*.py`, `thesis*.py` ve diğerleri) ayar
+seçimi, derece 1080 deneyi, ek kontroller ve analizler için koşuldukları haliyle saklanır. Bir kısmı depoda olmayan ara
+dosyaları ve koşuldukları makinenin klasör yollarını kullanır; depodan doğrudan çalışmazlar.

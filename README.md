@@ -1,10 +1,16 @@
 # pinn-geoid-colorado
 
 GEO4902E tasarım projesi: Colorado 1 cm jeoit deneyi bölgesinde (35–40° K, 250–258° D) fizik bilgili sinir ağı
-(PINN) ile bölgesel jeoit modeli. Depodaki 1′ jeoit yüksekliği (N) ızgarası tek ağlı PINN'e aittir:
-[`results/geoid/PINN_N_1arcmin.isg`](results/geoid/PINN_N_1arcmin.isg).
+(PINN) ile bölgesel jeoit modeli. Depoda iki 1′ jeoit yüksekliği (N) ızgarası vardır:
 
-![PINN jeoit modeli](results/geoid/N_haritasi.png)
+| Izgara | İçerik | Düzey |
+|---|---|---|
+| [`LocalPINN_N_1arcmin.isg`](results/geoid/LocalPINN_N_1arcmin.isg) | yerel PINN, 5 seed ortalaması (tezin ana sonucu) | IHRS, W₀ = 62 636 853,4 m²/s² |
+| [`PINN_N_1arcmin.isg`](results/geoid/PINN_N_1arcmin.isg) | tek ağlı PINN, seed 0 (aşağıdaki tek ağ karşılaştırmaları) | GRS80, W₀ = U₀ (IHRS için +0,760 m) |
+
+Aşağıdaki harita tek ağlı PINN ızgarasınındır.
+
+![Tek ağlı PINN jeoit modeli](results/geoid/N_haritasi.png)
 
 **İçindekiler:** [Amaç](#amaç) · [Sonuçlar](#sonuçlar) · [Yöntem](#yöntem) · [Veri](#veri) · [Klasör yapısı](#klasör-yapısı) ·
 [Kurulum](#kurulum) · [Adım adım çalıştırma](#adım-adım-çalıştırma) · [Doğrulama kuralları](#doğrulama-kuralları) ·
@@ -53,7 +59,8 @@ gravitesi ve yüksekliğiyle bulunan N − ζ terimi eklenir (yayımlanmış mod
 - **Yerel PINN ağsız tabanı geçiyor:** fark −0,55 cm (50 km blok bootstrap, %95 güven aralığı −0,83 ile −0,35).
   Ayarlı klasik çözümden farkı (−0,53 cm; −1,12 ile +0,19) ve CGS'den farkı anlamlı değildir.
 - **Bu kazanç arazi modeline bağlıdır.** RTM referans yüzeyi derece 2190'da keskin kesilirse ağsız çözüm 2,12 cm'ye
-  iner ve yerel PINN GSVS17'de ek kazanç vermez.
+  iner ve yerel PINN GSVS17'de ek kazanç vermez. Derece 1080'de aynı keskin kesmeyle (yaklaşık 37 km) ağsız çözüm
+  2,59, yerel PINN 2,84 cm'dir; fark anlamlı değildir (+0,25 cm; −0,50 ile +0,50).
 - GPS/nivelman noktalarında ayarlı klasik çözüm yerel PINN'den düşük değer verir (640 noktada 8,55'e karşı 8,82 cm).
 - Aşağıdaki maddeler **tek ağlı** PINN içindir.
 - **Tek ağ, ağsız tabandan ayrışmıyor.** PINN'in tabana göre kazancı yok (2,20'ye karşı 2,20). Blok-bootstrap ile
@@ -136,9 +143,9 @@ Kaldır–hesapla–geri ekle (remove–compute–restore):
    İstasyonda ölçülen gravite ve nivelman yüksekliği, ızgarada karasal gravite verisi (2′ hücre medyanı, doğrusal
    enterpolasyon) ve arazi modeli kullanılır (`src/pinngeoid/geoid.py`). Arazi düzeltmesi içermeyen bir yaklaşımdır.
 
-**Düzey:** N değerleri GRS80'in W₀ = U₀ düzeyine göredir (GM farkından gelen sıfırıncı derece terimi dahil,
-−(W₀ − U₀)/γ değil). IHRS değeri W₀ = 62 636 853,4 m²/s² için **+0,760 m** eklenir. STD'ler ortalama çıkarılarak
-hesaplandığından etkilenmez.
+**Düzey:** bu bölümdeki formülle üretilen tek ağ ızgarası ve karşılaştırma betikleri GRS80'in W₀ = U₀ düzeyine göredir (GM farkından gelen sıfırıncı derece terimi dahil,
+−(W₀ − U₀)/γ değil). IHRS değeri W₀ = 62 636 853,4 m²/s² için **+0,760 m** eklenir; `LocalPINN_N_1arcmin.isg`
+dosyasında eklenmiştir. STD'ler ortalama çıkarılarak hesaplandığından etkilenmez.
 
 **Yerel PINN** (`scripts/local_pinn/`): kalan potansiyel, 30 km aralıklı bir ızgaraya yerleştirilmiş 594 küçük ağın
 yumuşak pencerelerle birleştirilmiş toplamıdır (ilk katman sinüs, ikinci tanh, genişlik 32; toplam 722.304 parametre).
@@ -193,9 +200,9 @@ Nihai referans model EIGEN-6C4 ayrıca [ICGEM](https://icgem.gfz-potsdam.de/)'de
 | `configs/` | bölge (`region/`), eğitim ayarları (`exp/`), veri adresleri |
 | `data/` | indirilen ve işlenen veri (git'e girmez) |
 | `outputs/` | koşu dosyaları, `results.parquet`, şekiller, GSVS17 bakış kaydı |
-| `scripts/local_pinn/` | yerel PINN (tezin ana sonucu), çalıştırıldığı haliyle; bkz. oradaki README |
+| `scripts/local_pinn/` | yerel PINN (tezin ana sonucu) ve ilgili deney betikleri; bkz. oradaki README |
 | `scripts/klasik_ayarli/` | ayrılmış graviteyle ayarlanan klasik nokta kütle çözümü, çalıştırıldığı haliyle |
-| `results/geoid/` | jeoit modeli (N ızgarası, haritalar) ve N karşılaştırma tabloları |
+| `results/geoid/` | jeoit ızgaraları (yerel PINN ve tek ağ), haritalar ve N karşılaştırma tabloları |
 | `results/` | nihai matrisin ve ek analizlerin sonuçları |
 | `tests/` | birim testleri ve sentetik veriyle uçtan uca testler |
 
@@ -279,6 +286,21 @@ python scripts/train.py --mode pinn --seed 0 --processed data/processed/e6c4    
 
 Aynı ayarla bitmiş bir koşu atlanır.
 
+### Yerel PINN (tezin ana sonucu)
+
+2. adımdaki `data/processed/e6c4` yeterlidir. Bir seed 4 çekirdekli CPU'da yaklaşık 6 dakika sürer.
+
+```bash
+for s in 0 1 2 3 4; do
+  python scripts/local_pinn/final3.py pinn $s
+  python scripts/local_pinn/final3.py ddn $s
+done
+python scripts/local_pinn/score_main.py         # ağsız taban, yerel PINN ve DDN: GSVS17 STD
+python scripts/local_pinn/make_local_grid.py    # results/geoid/LocalPINN_N_1arcmin.isg
+```
+
+Ayrıntılar: [scripts/local_pinn/README.md](scripts/local_pinn/README.md).
+
 ### 5. Seyrek veri, ablasyon ve blok testi
 
 Bu aşamalar GPU'da koşuldu (Kaggle T4; toplam matris yaklaşık 3,4 GPU saati):
@@ -319,12 +341,14 @@ python scripts/analyze_stations.py        # kayıtlı koşulardan düzeltme, boo
 - Doğrulama, gravite verisinin bütün uzamsal bloklarının ayrılmasıyla yapılır (%20); rastgele nokta ayırma komşu
   noktalar yüzünden sızıntı yaratır. En iyi ağırlıklar geri yüklenir, eğitim–doğrulama farkı her koşuda kaydedilir.
 - PINN ve DDN aynı seed'de aynı veri alt kümesini görür.
-- GSVS17'de skorlanan her yapılandırma, olumsuz olanlar dahil, [bakış kaydında](outputs/gsvs17_bakis_kaydi.md)
-  tutulur.
+- GSVS17'de skorlanan yapılandırmalar, olumsuz olanlar dahil, numaralı bir bakış kaydında tutulur. Depodaki
+  [bakış kaydı](outputs/gsvs17_bakis_kaydi.md) 28 Aralık'a kadarki tek ağlı çalışmayı kapsar (1–47); yerel PINN ve
+  sonraki bakışlar (48–82) tezin ek malzemesindedir.
 
 ### GSVS17'nin etkilediği kararlar
 
-GSVS17 saf bir test kümesi **değildir**. Yaklaşık 300 koşu GSVS17'de skorlandı ve üç karar ondan etkilenmiştir:
+GSVS17 saf bir test kümesi **değildir**. 28 Aralık'a kadar yaklaşık 620 koşu GSVS17'de skorlandı (yaklaşık 410'u ayar
+seçmeyen tekrar ve sınamaydı) ve üç karar ondan etkilenmiştir:
 
 1. **Referans model.** xGEOID17RefB'den EIGEN-6C4'e geçiş, GSVS17 artık haritasının incelenmesiyle başladı. Ana
    iyileşme bu karardan geldi.

@@ -11,7 +11,28 @@ from pinngeoid.io.gsvs import read_gsvs17                           # noqa
 
 LAT0, LON0, H0 = 37.5, 254.0, 2200.0
 PROC = os.environ.get('PROC', 'e1080')
-F1080 = RefbField.load(ROOT / 'data/processed/e1080/refb_levels.npz')
+
+
+class _Lazy1080:
+    """EIGEN-6C4 degree-1080 field, loaded on first use (the degree-2190 main result does not need it)."""
+    _f = None
+
+    def __getattr__(self, name):
+        if _Lazy1080._f is None:
+            _Lazy1080._f = RefbField.load(ROOT / 'data/processed/e1080/refb_levels.npz')
+        return getattr(_Lazy1080._f, name)
+
+
+F1080 = _Lazy1080()
+
+
+def dem_ceiling():
+    """Terrain ceiling written by prepare.py (the same for every processed set)."""
+    for name in (PROC, 'e6c4', 'e1080'):
+        p = ROOT / f'data/processed/{name}/dem_ceiling.npz'
+        if p.exists():
+            return np.load(p)
+    raise FileNotFoundError('dem_ceiling.npz not found; run scripts/prepare.py first')
 
 def raw_obs():
     o = pd.read_parquet(ROOT / f'data/processed/{PROC}/observations.parquet')

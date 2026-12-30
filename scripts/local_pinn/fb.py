@@ -115,7 +115,7 @@ def resid(m, d, off):
     return r[t], r[~t]
 
 def terrain_floor():
-    z = np.load(ROOT/'data/processed/e1080/dem_ceiling.npz')
+    z = dem_ceiling()
     from scipy.interpolate import RegularGridInterpolator
     f = RegularGridInterpolator((z['lat'], z['lon']), z['z'], bounds_error=False, fill_value=None)
     return lambda lat, lon: f(np.column_stack([lat, lon]))

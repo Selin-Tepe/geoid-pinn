@@ -1,4 +1,5 @@
-"""The product of the project: the geoid model N on a 1' grid, and every comparison in geoid height.
+"""Single-network geoid model N on a 1' grid, and every comparison in geoid height. (The grid of the main result, the
+local PINN, is written by scripts/local_pinn/make_local_grid.py.)
 
     python scripts/make_geoid.py                       # recorded final runs (outputs/rerun/runs, seed 0 grid)
     python scripts/make_geoid.py --runs outputs/yeni/runs --grid results/eksik_analizler/PINN_FINAL_EA_s0_grid.npz

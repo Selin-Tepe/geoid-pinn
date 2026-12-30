@@ -6,7 +6,7 @@ from pinngeoid import rbf
 
 def solve(tr, depth=5000.0, w_air=10.0, lam=0.1, spacing=0.1):
     x = rbf.ecef(tr.lat.to_numpy(), tr.lon.to_numpy(), tr.h_ell.to_numpy()); terr = (tr.kind == 'terrestrial').to_numpy()
-    z = np.load(ROOT/'data/processed/e1080/dem_ceiling.npz')
+    z = dem_ceiling()
     from scipy.interpolate import RegularGridInterpolator
     f = RegularGridInterpolator((z['lat'], z['lon']), z['z'], bounds_error=False, fill_value=None)
     src = rbf.source_grid((35.0, 40.0), (250.0, 258.0), spacing, 0.3, depth, lambda la, lo: f(np.column_stack([la, lo]))); m = len(src)
