@@ -1,0 +1,31 @@
+{"tag": "ddn_wT3", "w_L": 0.0, "w_T": 3.0, "block": 0.1, "split_seed": 0, "out": "outputs/withheld/res.jsonl"}
+{"tag": "ddn_wT30", "w_L": 0.0, "w_T": 30.0, "block": 0.1, "split_seed": 0, "out": "outputs/withheld/res.jsonl"}
+{"tag": "ddn_wT100", "w_L": 0.0, "w_T": 100.0, "block": 0.1, "split_seed": 0, "out": "outputs/withheld/res.jsonl"}
+{"tag": "ddn_wT300", "w_L": 0.0, "w_T": 300.0, "block": 0.1, "split_seed": 0, "out": "outputs/withheld/res.jsonl"}
+{"tag": "ddn_wT1000", "w_L": 0.0, "w_T": 1000.0, "block": 0.1, "split_seed": 0, "out": "outputs/withheld/res.jsonl"}
+{"tag": "ddn_wT3000", "w_L": 0.0, "w_T": 3000.0, "block": 0.1, "split_seed": 0, "out": "outputs/withheld/res.jsonl"}
+{"tag": "ddn_wT10000", "w_L": 0.0, "w_T": 10000.0, "block": 0.1, "split_seed": 0, "out": "outputs/withheld/res.jsonl"}
+{"tag": "ddn_wT300_om3", "w_L": 0.0, "w_T": 300.0, "omega": 3.0, "block": 0.1, "split_seed": 0, "out": "outputs/withheld/res.jsonl"}
+{"tag": "pinn", "block": 0.1, "split_seed": 2, "out": "outputs/withheld/res.jsonl"}
+{"tag": "pinn", "block": 0.1, "split_seed": 3, "out": "outputs/withheld/res.jsonl"}
+{"tag": "pinn", "block": 0.1, "split_seed": 4, "out": "outputs/withheld/res.jsonl"}
+{"tag": "pinn", "block": 0.25, "split_seed": 2, "out": "outputs/withheld/res.jsonl"}
+{"tag": "pinn", "block": 0.25, "split_seed": 3, "out": "outputs/withheld/res.jsonl"}
+{"tag": "pinn", "block": 0.25, "split_seed": 4, "out": "outputs/withheld/res.jsonl"}
+{"tag": "adam_lr1e-2", "opt_name": "adam", "lr": 0.01, "block": 0.1, "split_seed": 0, "out": "outputs/withheld/res.jsonl"}
+{"tag": "adam_lr3e-3", "opt_name": "adam", "lr": 0.003, "block": 0.1, "split_seed": 0, "out": "outputs/withheld/res.jsonl"}
+{"tag": "global_om1.5", "H": 800000.0, "width": 128, "omega": 1.5, "block": 0.1, "split_seed": 0, "out": "outputs/withheld/res.jsonl"}
+{"tag": "global_om10", "H": 800000.0, "width": 128, "omega": 10.0, "block": 0.1, "split_seed": 0, "out": "outputs/withheld/res.jsonl"}
+{"tag": "global_om40", "H": 800000.0, "width": 128, "omega": 40.0, "block": 0.1, "split_seed": 0, "out": "outputs/withheld/res.jsonl"}
+{"tag": "adam", "opt_name": "adam", "lr": 0.01, "block": 0.1, "split_seed": 2, "out": "outputs/withheld/res.jsonl"}
+{"tag": "global", "H": 800000.0, "width": 128, "omega": 40.0, "block": 0.1, "split_seed": 2, "out": "outputs/withheld/res.jsonl"}
+{"tag": "adam", "opt_name": "adam", "lr": 0.01, "block": 0.1, "split_seed": 3, "out": "outputs/withheld/res.jsonl"}
+{"tag": "global", "H": 800000.0, "width": 128, "omega": 40.0, "block": 0.1, "split_seed": 3, "out": "outputs/withheld/res.jsonl"}
+{"tag": "adam", "opt_name": "adam", "lr": 0.01, "block": 0.1, "split_seed": 4, "out": "outputs/withheld/res.jsonl"}
+{"tag": "global", "H": 800000.0, "width": 128, "omega": 40.0, "block": 0.1, "split_seed": 4, "out": "outputs/withheld/res.jsonl"}
+{"tag": "ddn", "w_L": 0.0, "w_T": 300.0, "block": 0.1, "split_seed": 2, "out": "outputs/withheld/res.jsonl"}
+{"tag": "ddn", "w_L": 0.0, "w_T": 300.0, "block": 0.1, "split_seed": 3, "out": "outputs/withheld/res.jsonl"}
+{"tag": "ddn", "w_L": 0.0, "w_T": 300.0, "block": 0.1, "split_seed": 4, "out": "outputs/withheld/res.jsonl"}
+{"tag": "ddn", "w_L": 0.0, "w_T": 300.0, "block": 0.25, "split_seed": 2, "out": "outputs/withheld/res.jsonl"}
+{"tag": "ddn", "w_L": 0.0, "w_T": 300.0, "block": 0.25, "split_seed": 3, "out": "outputs/withheld/res.jsonl"}
+{"tag": "ddn", "w_L": 0.0, "w_T": 300.0, "block": 0.25, "split_seed": 4, "out": "outputs/withheld/res.jsonl"}

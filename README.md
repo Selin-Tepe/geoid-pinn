@@ -237,6 +237,8 @@ pip install -e .
 pytest -q                                               # 63 test
 ```
 
+Yerel PINN sonuçları Python 3.13, numpy 2.5.3, scipy 1.18.1, pandas 3.0.5 ve torch 2.16.0 (CPU) ile denetlendi.
+
 `baselines.py` ve `ml_residual.py` ayrıca `pip install scikit-learn` ister.
 
 Varsayılan cihaz, varsa CUDA, yoksa CPU'dur. Apple GPU (MPS) yalnız `--device mps` ile açılır; bazı Mac'lerde yakalanamayan
@@ -333,6 +335,23 @@ python scripts/analyze_stations.py        # kayıtlı koşulardan düzeltme, boo
 
 Şekiller: `make_figures.py`, `make_thesis_figs.py`, `make_model_figs.py`, `make_fig2.py`, `make_fig7.py`.
 
+### Görülmemiş gravite sınaması
+
+Gravite verisinin %20'si bloklar halinde (0,1° veya 0,25°, tohum 2, 3, 4) eğitimden çıkarılır ve her çözümün bu veriyi
+kestirimi ölçülür. GSVS17 okunmaz. Protokol [outputs/withheld/PROTOKOL.md](outputs/withheld/PROTOKOL.md), sonuçlar
+[outputs/withheld/results.csv](outputs/withheld/results.csv) dosyasındadır.
+
+Altı bölmenin ortalaması (karasal / uçak RMS, mGal), tezin arazi modeliyle: ağsız 5,27 / 2,59, klasik 4,70 / 2,12,
+yerel DDN 4,81 / 2,33, yerel PINN 4,36 / 1,94. Arazi modeli referans yüzeyi keskin kesilirse: ağsız 4,16 / 1,93,
+yerel PINN 3,76 / 1,67.
+
+```bash
+mkdir -p outputs/withheld
+# her satır bir koşu (tek çekirdek)
+while read -r job; do python scripts/local_pinn/withheld.py "$job"; done < scripts/local_pinn/withheld_jobs.txt
+python scripts/local_pinn/classic_withheld.py          # ayarlı klasik çözüm, aynı altı bölme
+```
+
 ## Doğrulama kuralları
 
 - GSVS17 eğitimde ve erken durdurmada hiç kullanılmaz; bitmiş model bir kez skorlanır. Nihai ağ ve RTM ayarları
@@ -341,9 +360,9 @@ python scripts/analyze_stations.py        # kayıtlı koşulardan düzeltme, boo
 - Doğrulama, gravite verisinin bütün uzamsal bloklarının ayrılmasıyla yapılır (%20); rastgele nokta ayırma komşu
   noktalar yüzünden sızıntı yaratır. En iyi ağırlıklar geri yüklenir, eğitim–doğrulama farkı her koşuda kaydedilir.
 - PINN ve DDN aynı seed'de aynı veri alt kümesini görür.
-- GSVS17'de skorlanan yapılandırmalar, olumsuz olanlar dahil, numaralı bir bakış kaydında tutulur. Depodaki
-  [bakış kaydı](outputs/gsvs17_bakis_kaydi.md) 28 Aralık'a kadarki tek ağlı çalışmayı kapsar (1–47); yerel PINN ve
-  sonraki bakışlar (48–82) tezin ek malzemesindedir.
+- GSVS17'de skorlanan yapılandırmalar, olumsuz olanlar dahil, numaralı bir bakış kaydında tutulur. [Bakış kaydı](outputs/gsvs17_bakis_kaydi.md)
+  1–47. kayıtlarda 28 Aralık'a kadarki tek ağlı çalışmayı, 48–85. kayıtlarda (İngilizce, tezin ek malzemesiyle aynı)
+  yerel PINN'i ve sonraki bakışları kapsar.
 
 ### GSVS17'nin etkilediği kararlar
 
@@ -362,9 +381,9 @@ Bu yüzden GSVS17 değerleri, hiç görülmemiş kontrol noktalarındaki doğrul
 
 - Yerel PINN'in kazancı arazi modeline bağlıdır (yukarıya bakın). Tek ağlı PINN ağsız tabandan ayrışmıyor.
 - GSVS17 kör bir sınama değildir: birçok kez puanlandı ve yerel PINN tek ağın sonuçları görüldükten sonra tasarlandı.
-- `results/geoid/` içindeki N ızgarası ve haritalar tek ağlı PINN'e aittir; yerel PINN ızgarası depoda yoktur.
-- Yerel PINN ve klasik ayar betikleri çalıştırıldıkları haliyle eklendi; dosya yolları o makineye göredir ve depoyu
-  klonlayıp doğrudan çalıştırmak mümkün değildir.
+- `results/geoid/` içindeki haritalar tek ağlı PINN ızgarasına aittir.
+- Ana sonuç betikleri (`final3.py`, `score_main.py`, `make_local_grid.py`) ve görülmemiş gravite betikleri depo kökünden
+  çalışır. Klasördeki diğer deney betikleri çalıştırıldıkları haliyle saklanır ve o makinenin dosya yollarını kullanır.
 - Kontrol yükseklikleri nivelman düzeltmesine duyarlıdır: GSVS17 dosyasındaki ikinci (Remmer kırılma düzeltmeli)
   ortometrik yükseklik sütunuyla istasyonda yerel PINN 2,05, PINN 2,36, ağsız taban 2,48, DDN 2,55, CGS 2,28 cm (CGS'de 1,75 yerine).
 - GSVS17 tek bir hattır (yaklaşık 37,2–37,7° K). Taban artığı yaklaşık 73 km boyunca ilişkili olduğundan 222 istasyon

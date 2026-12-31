@@ -26,6 +26,8 @@ sonuçlar küçük miktarda değişebilir.
 | `final3.py`, `frozen2190.json` | ana sonucun eğitimi ve donmuş ayarı (derece 2190) |
 | `score_main.py` | ana sonucun GSVS17 puanı |
 | `make_local_grid.py` | ana sonucun 1′ jeoit ızgarası |
+| `withheld.py`, `withheld_jobs.txt` | görülmemiş gravite koşuları (yerel PINN, DDN, Adam ve büyük ağ ablasyonu) |
+| `classic_withheld.py` | ayarlı klasik nokta kütle çözümünün aynı bölmelerdeki hatası |
 
 ## Diğer betikler: deney kaydı
 
