@@ -8,6 +8,12 @@ GEO4902E tasarım projesi: Colorado 1 cm jeoit deneyi bölgesinde (35–40° K, 
 | [`LocalPINN_N_1arcmin.isg`](results/geoid/LocalPINN_N_1arcmin.isg) | yerel PINN, 5 seed ortalaması (tezin ana sonucu) | IHRS, W₀ = 62 636 853,4 m²/s² |
 | [`PINN_N_1arcmin.isg`](results/geoid/PINN_N_1arcmin.isg) | tek ağlı PINN, seed 0 (aşağıdaki tek ağ karşılaştırmaları) | GRS80, W₀ = U₀ (IHRS için +0,760 m) |
 
+Yerel PINN ızgarasının yanında iki dosya daha vardır:
+[`LocalPINN_zeta_1arcmin.isg`](results/geoid/LocalPINN_zeta_1arcmin.isg) (arazi yüzeyinde yükseklik anomalisi, W₀'a göre) ve
+[`LocalPINN_grids_1arcmin.csv.gz`](results/geoid/LocalPINN_grids_1arcmin.csv.gz) (basit Bouguer anomalisi, tohumlar arası
+saçılma ve CGS/NGS ızgaralarından fark). H yüksekliğindeki bir nokta için N = ζ + (Δg_B/γ)·H. Son iki sütun modelin nerede
+daha az güvenilir olduğunu gösterir; kalibre edilmiş bir belirsizlik değildir.
+
 Aşağıdaki harita tek ağlı PINN ızgarasınındır.
 
 ![Tek ağlı PINN jeoit modeli](results/geoid/N_haritasi.png)
@@ -95,6 +101,9 @@ Yalnız karasal gravite seyreltilir, havadan veri tam kalır. 5 seed, uzamsal bl
 PINN taban düzeyinde kalıyor, DDN dağılıyor. Bu, PINN'in seyrek veriden yeni bilgi çıkardığı anlamına gelmez: ağ
 zaten tabanın üstüne az şey ekliyor.
 
+Yerel PINN, tüm hava verisi ve 500 karasal noktayla (5 tohum, protokol `outputs/sparse_local/PROTOCOL.md`): PINN 1,99,
+DDN 2,02 cm; PINN beş tohumun beşinde düşük, ama ortalama fark anlamlı değil (−0,03 cm, −0,10 ile +0,03).
+
 ### Ablasyonlar ve mekânsal blok testi
 
 - **Laplace ağırlığı** (1000 nokta): w_L = 0 → 3,23; 10 → 2,24; 100 → 2,45; 1000 → 2,27; 10000 → 2,19. Yalnız ablasyon
@@ -129,6 +138,17 @@ Sayıların kaynağı: [`results/geoid/`](results/geoid/) (N karşılaştırmala
 
 Koşu dosyaları ve eski tablolar ölçüyü yükseklik anomalisi (ζ) olarak yazar. İstasyonda aynı N − ζ terimi hem modele
 hem gözleme girdiği için bu STD değerleri N için birebir aynıdır.
+
+## Arazi modeline bağlılık
+
+- **İntegrasyon yarıçapı.** RTM etkisi 60 km'ye kadar toplandı; bu yarıçap çalışma boyunca değiştirilmedi. Sonradan 200 km
+  ile (5 tohum) yerel PINN 1,91 cm (60 km'de 1,65), DDN 1,98, klasik 2,47, ağsız taban 2,42 cm verir. Karşılaştırmaların
+  yönü değişmez; yalnız mutlak değerler yarıçapa bağlıdır. Gravite artıkları yarıçapı seçmeye yetmez (fark en çok
+  0,04 mGal). Ayrıntı: [`outputs/radius/results.csv`](outputs/radius/results.csv), `scripts/rtm_variants.py`.
+- **Keskin kesimli referans yüzeyi** (18,5 km): ağsız taban yarıçaptan bağımsız olarak 2,12–2,14 cm.
+  Kod: `src/pinngeoid/rtm_filters.py`, `scripts/rtm_variants.py --cut 18.5`.
+- **N − ζ arazi terimleri** (Flury ve Rummel, 2009): `scripts/sep_terrain.py`. İstasyonlarda ortalama −1,8 cm,
+  standart sapma 1,7 cm; eklenince bütün değerler yaklaşık 0,3 cm büyür, tabana göre kazanç değişmez. Ürüne eklenmedi.
 
 ## Yöntem
 
@@ -299,6 +319,10 @@ for s in 0 1 2 3 4; do
 done
 python scripts/local_pinn/score_main.py         # ağsız taban, yerel PINN ve DDN: GSVS17 STD
 python scripts/local_pinn/make_local_grid.py    # results/geoid/LocalPINN_N_1arcmin.isg
+python scripts/local_pinn/make_product_grids.py # yükseklik anomalisi, Bouguer anomalisi ve fark ızgaraları
+python scripts/rtm_variants.py --name r200 --radius 200     # başka arazi yarıçapı ile veri kümesi
+PROC=r200 python scripts/local_pinn/final3.py pinn 0        # aynı eğitim o veriyle
+PROC=r200 python scripts/local_pinn/classic_full.py         # ayarlı klasik çözüm, tüm veri
 ```
 
 Ayrıntılar: [scripts/local_pinn/README.md](scripts/local_pinn/README.md).
@@ -379,7 +403,7 @@ Bu yüzden GSVS17 değerleri, hiç görülmemiş kontrol noktalarındaki doğrul
 
 ## Sınırlılıklar
 
-- Yerel PINN'in kazancı arazi modeline bağlıdır (yukarıya bakın). Tek ağlı PINN ağsız tabandan ayrışmıyor.
+- Yerel PINN'in kazancı arazi modeline bağlıdır ve mutlak değerler RTM yarıçapına duyarlıdır (yukarıya bakın). Tek ağlı PINN ağsız tabandan ayrışmıyor.
 - GSVS17 kör bir sınama değildir: birçok kez puanlandı ve yerel PINN tek ağın sonuçları görüldükten sonra tasarlandı.
 - `results/geoid/` içindeki haritalar tek ağlı PINN ızgarasına aittir.
 - Ana sonuç betikleri (`final3.py`, `score_main.py`, `make_local_grid.py`) ve görülmemiş gravite betikleri depo kökünden

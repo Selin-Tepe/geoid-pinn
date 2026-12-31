@@ -52,6 +52,7 @@ class RtmConfig:
     r_near_m: float = 3000.0
     r_mid_m: float = 15000.0
     r_far_m: float = 60000.0
+    cut_km: float | None = None      # sharp low-pass reference surface instead of the moving mean (rtm_filters.py)
     n_geoid_m: float = N_GEOID_DEFAULT_M
 
 
@@ -211,7 +212,11 @@ class RtmModel:
     def __init__(self, z: np.ndarray, lat_min: float, lon_min: float, d: float, cfg: RtmConfig = RtmConfig()):
         self.cfg, self.lat0, self.lon0, self.d = cfg, lat_min, lon_min, d
         win = int(round(cfg.ref_window_arcmin * 60.0 / 3.0)) | 1          # odd number of 3'' cells
-        ref = uniform_filter(z.astype(np.float32), size=win, mode="nearest")
+        if cfg.cut_km:
+            from .rtm_filters import sharp_lowpass
+            ref = sharp_lowpass(z.astype(np.float32), cfg.cut_km, d)
+        else:
+            ref = uniform_filter(z.astype(np.float32), size=win, mode="nearest")
         n2i, n2j = (z.shape[0] - 1) // 20, (z.shape[1] - 1) // 20            # whole 1' blocks (drop the last node row/col)
         ni, nj = 20 * n2i, 20 * n2j
         t0 = (z - ref)[:ni, :nj]

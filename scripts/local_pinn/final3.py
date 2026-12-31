@@ -2,6 +2,7 @@
 Writes the predicted corrections at the GSVS17 POSITIONS; never reads GSVS17 observations.
 
     python scripts/local_pinn/final3.py <pinn|ddn> <seed>      # -> outputs/local_pinn/final3/
+    PROC=r200 python scripts/local_pinn/final3.py pinn 0        # data set of scripts/rtm_variants.py -> final3_r200/
 """
 import os
 os.environ.setdefault('PROC', 'e6c4')
@@ -9,7 +10,8 @@ import sys, json, numpy as np, torch
 from pathlib import Path
 from fb import *
 FROZEN = json.load(open(Path(__file__).resolve().parent / 'frozen2190.json'))
-OUT = ROOT / 'outputs/local_pinn/final3'; OUT.mkdir(parents=True, exist_ok=True)
+PROC = os.environ['PROC']
+OUT = ROOT / ('outputs/local_pinn/final3' if PROC == 'e6c4' else f'outputs/local_pinn/final3_{PROC}'); OUT.mkdir(parents=True, exist_ok=True)
 mode, seed = sys.argv[1], int(sys.argv[2])
 cfg = dict(FROZEN, seed=seed)
 if mode == 'ddn': cfg['w_L'] = 0.0

@@ -54,14 +54,15 @@ def interp(grid_lat, grid_lon, values, lat, lon):
     return f(np.c_[lat, lon])
 
 
-def write_geoid_isg(path, template, values, name: str, created: str, note: str = ""):
+def write_geoid_isg(path, template, values, name: str, created: str, note: str = "", header: dict | None = None):
     """Write `values` (south-to-north rows) as an ISG geoid grid with the node layout of the ISG file `template`.
 
     `note` is written as free text before the header.
     """
     text = open(template, encoding="latin-1").read()
     head = text[text.index("begin_of_head"):text.index("end_of_head")]
-    fields = {"model name": name, "model year": created[-4:], "creation date": created}
+    fields = {"model name": name, "model year": created[-4:], "creation date": created, "ref frame": "IGS08",
+              "height datum": "W0=62636853.4 m2/s2", **(header or {})}
     lines = []
     for line in head.splitlines():
         key = line.replace("=", ":").split(":")[0].strip()

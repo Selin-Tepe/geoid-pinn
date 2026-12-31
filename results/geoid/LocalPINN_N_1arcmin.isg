@@ -9,8 +9,8 @@ data format    : grid
 data units     : meters
 data ordering  : N-to-S, W-to-E
 ref ellipsoid  : GRS80
-ref frame      : ---
-height datum   : ---
+ref frame      : IGS08
+height datum   : W0=62636853.4 m2/s2
 tide system    : tide-free
 coord type     : geodetic
 coord units    : dms

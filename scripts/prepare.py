@@ -37,6 +37,7 @@ def main():
     ap.add_argument("--field", default=None, help="reuse an existing refb_levels.npz instead of re-synthesising it")
     ap.add_argument("--rtm-density", type=float, default=2670.0, help="kg/m^3 (choose on gravity data only)")
     ap.add_argument("--rtm-window", type=float, default=7.5, help="RTM reference surface window [arcmin]")
+    ap.add_argument("--rtm-radius", type=float, default=60.0, help="outer radius of the prism integration [km]")
     ap.add_argument("--no-atm", action="store_true", help="skip the atmospheric correction of terrestrial gravity")
     a = ap.parse_args()
     rc = load_region(a.region)
@@ -58,7 +59,8 @@ def main():
     if not a.no_rtm:
         print("      building RTM model from the DEM")
         rtm = RtmModel.from_dem(raw / rc["raw_files"]["dem"],
-                                RtmConfig(rho=a.rtm_density, ref_window_arcmin=a.rtm_window))
+                                RtmConfig(rho=a.rtm_density, ref_window_arcmin=a.rtm_window,
+                                          r_far_m=1000.0 * a.rtm_radius))
     print("[3/4] residual gravity (RTM " + ("applied" if rtm is not None else "NOT applied") + ")")
     ter = read_terrestrial(raw / rc["raw_files"]["terrestrial"])
     if not a.no_atm:                      # GRS80 GM includes the atmosphere (IAG formula, H in metres)

@@ -28,6 +28,9 @@ sonuçlar küçük miktarda değişebilir.
 | `make_local_grid.py` | ana sonucun 1′ jeoit ızgarası |
 | `withheld.py`, `withheld_jobs.txt` | görülmemiş gravite koşuları (yerel PINN, DDN, Adam ve büyük ağ ablasyonu) |
 | `classic_withheld.py` | ayarlı klasik nokta kütle çözümünün aynı bölmelerdeki hatası |
+| `classic_full.py` | aynı klasik çözüm, tüm veriyle GSVS17 |
+| `make_product_grids.py` | yükseklik anomalisi ve Bouguer anomalisi ızgaraları |
+| `sparse_local.py` | yerel PINN ve DDN, 500 karasal noktayla (protokol `outputs/sparse_local/`) |
 
 ## Diğer betikler: deney kaydı
 
